@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { ConnectionControl } from './components/ConnectionControl'
-import { PageTransition, jumpToSection, type TransitionRun } from './components/PageTransition'
+import { PageTransition, TRANSITION_CLASS, jumpToSection, type TransitionRun } from './components/PageTransition'
+import { HOLD_AT, jumpToHeroProgress } from './lib/sunScroll'
 import { PowerToggle } from './components/PowerToggle'
 import { SensorChart } from './components/SensorChart'
 import { SensorSun } from './components/SensorSun'
@@ -34,6 +35,34 @@ export default function App() {
     () => playTransition(() => jumpToSection('live', { onlyForward: true })),
     [playTransition],
   )
+
+  // 흔들리는 햇님 섹션 맨 위에서 더 올라가면 전환 후 히어로의 정지 상태로 돌아간다.
+  useEffect(() => {
+    const UP_THRESHOLD = 48
+    let armed = false
+    const liveLine = () => {
+      const live = document.getElementById('live')
+      if (!live) return Number.POSITIVE_INFINITY
+      const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 0
+      return live.getBoundingClientRect().top + window.scrollY - header
+    }
+    const check = () => {
+      const line = liveLine()
+      const y = window.scrollY
+      if (document.documentElement.classList.contains(TRANSITION_CLASS)) {
+        armed = y >= line - 2
+        return
+      }
+      if (y >= line - 2) armed = true
+      else if (armed && y < line - UP_THRESHOLD) {
+        armed = false
+        playTransition(() => jumpToHeroProgress(HOLD_AT))
+      }
+    }
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    return () => window.removeEventListener('scroll', check)
+  }, [playTransition])
 
   useEffect(() => {
     let active = true

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import * as THREE from 'three'
 import { PRODUCT } from '../product'
 import { TRANSITION_CLASS } from './PageTransition'
+import { ANIM_END, EXIT_AT } from '../lib/sunScroll'
 
 /*
  * 스크롤 진행도(0→1)에 따라
@@ -39,15 +40,6 @@ const SHAPES = [
   { kind: 'tri', color: '#c7f4fb', left: '44%', top: '84%', size: 13, rotate: 70, dir: -1, speed: 0.8 },
   { kind: 'square', color: '#f9dce8', left: '82%', top: '76%', size: 14, rotate: -12, dir: 1, speed: 1 },
 ] as const
-
-/*
- * 섹션 스크롤(raw 0→1) 구간
- *   0 ~ ANIM_END        조립 → 점등 → 흔들림 → 정지 (애니메이션 진행도 0→1)
- *   ANIM_END ~ EXIT_AT  정지 상태 유지 (조금 더 내려도 그대로)
- *   EXIT_AT ~           전환(로딩 화면) 후 흔들리는 햇님 페이지로 이동
- */
-const ANIM_END = 0.8
-const EXIT_AT = 0.92
 
 const TRI = '50,8 94,88 6,88'
 const SQUARE = '12,12 88,12 88,88 12,88'
@@ -463,8 +455,8 @@ export function SunSwingScene({ onExit }: { onExit?: () => void }) {
     let rawProgress = sectionProgress()
     let targetProgress = toAnimation(rawProgress)
     let currentProgress = targetProgress
-    // 이미 섹션 끝을 지나 있으면(새로고침 등) 다시 위로 올라올 때까지 전환을 걸지 않는다.
-    let exitArmed = rawProgress < ANIM_END
+    // 이미 전환 지점을 지나 있으면(새로고침 등) 다시 위로 올라올 때까지 전환을 걸지 않는다.
+    let exitArmed = rawProgress < EXIT_AT
     let elapsed = 0
     let swingAmplitude = 0
     let swingPhase = 0
@@ -559,8 +551,10 @@ export function SunSwingScene({ onExit }: { onExit?: () => void }) {
         glow.opacity = intensity * 0.72
       })
 
-      // 그네: 켜진 뒤 흔들리다가 끝에 가까워지면 잦아들어 멈춤
-      const swingTarget = reduced ? 0 : smoothstep(range(p, 0.64, 0.07)) * (1 - smoothstep(range(p, 0.84, 0.13)))
+      // 그네: 그네 부품이 날아오기 시작할 때부터 이미 흔들리고 있어서
+      // 부품이 흔들리는 그네에 그대로 맞물리고, 조립이 끝나는 순간 계속 흔들린다.
+      // 끝에 가까워지면 잦아들어 멈춤.
+      const swingTarget = reduced ? 0 : smoothstep(range(p, 0.16, 0.08)) * (1 - smoothstep(range(p, 0.84, 0.13)))
       const easeRate = swingTarget < swingAmplitude ? 1.5 : 2.6
       swingAmplitude += (swingTarget - swingAmplitude) * (1 - Math.exp(-delta * easeRate))
       if (swingAmplitude < 0.0005 && swingTarget === 0) swingAmplitude = 0
@@ -602,7 +596,8 @@ export function SunSwingScene({ onExit }: { onExit?: () => void }) {
 
       if (isTransitioning()) {
         // 전환 중 스크롤 이동이 끝난 위치를 기준으로 다시 무장 여부만 정한다.
-        exitArmed = rawProgress < ANIM_END
+        // (위로 올라와 정지 구간에 도착하면 바로 다시 내려갈 수 있도록)
+        exitArmed = rawProgress < EXIT_AT
         return
       }
       if (rawProgress < ANIM_END) exitArmed = true
