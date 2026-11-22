@@ -1,12 +1,19 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { ConnectionControl } from './components/ConnectionControl'
+import { PageTransitionIntro } from './components/PageTransitionIntro'
 import { PowerToggle } from './components/PowerToggle'
-import { ProductHeader } from './components/ProductHeader'
 import { SensorChart } from './components/SensorChart'
-import { SensorMoon } from './components/SensorMoon'
+import { SensorSun } from './components/SensorSun'
+import { SiteFooter, SiteHeader } from './components/SiteHeader'
 import { MAX_POINTS, PRODUCT } from './product'
 import { connectSensor, disconnectSensor, loadPower, setLedPower } from './lib/device'
 import type { Reading, Status } from './lib/device'
+import { isDemoMode } from './lib/supabase'
+
+// three.js 번들은 따로 불러오고, 그동안 같은 크기의 자리를 잡아 둔다.
+const SunSwingScene = lazy(() =>
+  import('./components/SunSwingScene').then(({ SunSwingScene }) => ({ default: SunSwingScene })),
+)
 
 export default function App() {
   const [status, setStatus] = useState<Status>('disconnected')
@@ -76,20 +83,47 @@ export default function App() {
   }, [])
 
   return (
-    <main className="app-shell">
-      <ProductHeader />
-      <SensorMoon power={power} readings={readings} />
-      <div className="content-grid">
-        <section className="controls" aria-label="조명 제어">
-          <ConnectionControl status={status} onToggle={handleConnect} />
-          <PowerToggle
-            power={power}
-            localOnly={powerLocalOnly}
-            onChange={handlePowerChange}
-          />
+    <>
+      <PageTransitionIntro />
+      <SiteHeader />
+      <main>
+        <Suspense fallback={<div className="sun-scene sun-scene-placeholder" id="prototype" aria-hidden="true" />}>
+          <SunSwingScene />
+        </Suspense>
+
+        <section className="dashboard" id="live" aria-labelledby="dashboard-title">
+          <div className="dashboard-inner">
+            <header className="section-header">
+              <p className="t-eyebrow">- LIVE -</p>
+              <h2 id="dashboard-title" className="t-title">실시간 햇님</h2>
+              <p className="t-body section-description">{PRODUCT.description}</p>
+              {isDemoMode && <p className="t-caption demo-caption">데모 모드, 실제 센서와 연결되지 않음</p>}
+            </header>
+
+            <div className="dashboard-grid">
+              <SensorSun power={power} readings={readings} />
+              <div className="dashboard-side">
+                <section className="card controls" id="control" aria-label="조명 제어">
+                  <div className="card-head">
+                    <span className="t-label card-title">제어</span>
+                  </div>
+                  <ConnectionControl status={status} onToggle={handleConnect} />
+                  <div className="card-divider" />
+                  <PowerToggle power={power} localOnly={powerLocalOnly} onChange={handlePowerChange} />
+                </section>
+                <div className="card">
+                  <div className="card-head">
+                    <span className="t-label card-title">센서값 추이</span>
+                    <span className="t-caption card-meta">최근 60초</span>
+                  </div>
+                  <SensorChart readings={readings} />
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
-        <SensorChart readings={readings} />
-      </div>
-    </main>
+      </main>
+      <SiteFooter />
+    </>
   )
 }

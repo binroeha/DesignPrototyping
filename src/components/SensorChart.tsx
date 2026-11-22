@@ -76,6 +76,12 @@ export function SensorChart({ readings }: { readings: Reading[] }) {
                 </g>
               )
             })}
+            {points && (
+              <polygon
+                className="chart-area"
+                points={`${chartLeft},${chartTop + chartRange} ${points} ${width - chartRight},${chartTop + chartRange}`}
+              />
+            )}
             {points && <polyline className="chart-line" points={points} />}
             <text className="chart-time-label" x={chartLeft} y={chartHeight - 2}>
               −60s
