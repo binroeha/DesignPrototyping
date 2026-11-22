@@ -1,6 +1,6 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { ConnectionControl } from './components/ConnectionControl'
-import { PageTransitionIntro } from './components/PageTransitionIntro'
+import { PageTransition, jumpToSection, type TransitionRun } from './components/PageTransition'
 import { PowerToggle } from './components/PowerToggle'
 import { SensorChart } from './components/SensorChart'
 import { SensorSun } from './components/SensorSun'
@@ -20,6 +20,20 @@ export default function App() {
   const [power, setPower] = useState(false)
   const [powerLocalOnly, setPowerLocalOnly] = useState(false)
   const [readings, setReadings] = useState<Reading[]>([])
+  // 첫 진입 때 한 번 재생하고, 이후 섹션 이동마다 다시 재생한다.
+  const [transition, setTransition] = useState<TransitionRun | null>({ id: 0 })
+
+  const playTransition = useCallback((onCovered: () => void) => {
+    setTransition((current) => (current ? current : { id: Date.now(), onCovered }))
+  }, [])
+  const navigateTo = useCallback(
+    (id: string) => playTransition(() => jumpToSection(id)),
+    [playTransition],
+  )
+  const exitPrototype = useCallback(
+    () => playTransition(() => jumpToSection('live', { onlyForward: true })),
+    [playTransition],
+  )
 
   useEffect(() => {
     let active = true
@@ -84,18 +98,18 @@ export default function App() {
 
   return (
     <>
-      <PageTransitionIntro />
-      <SiteHeader />
+      <PageTransition run={transition} onDone={() => setTransition(null)} />
+      <SiteHeader onNavigate={navigateTo} />
       <main>
         <Suspense fallback={<div className="sun-scene sun-scene-placeholder" id="prototype" aria-hidden="true" />}>
-          <SunSwingScene />
+          <SunSwingScene onExit={exitPrototype} />
         </Suspense>
 
         <section className="dashboard" id="live" aria-labelledby="dashboard-title">
           <div className="dashboard-inner">
             <header className="section-header">
               <p className="t-eyebrow">- LIVE -</p>
-              <h2 id="dashboard-title" className="t-title">실시간 햇님</h2>
+              <h2 id="dashboard-title" className="t-title">{PRODUCT.name}</h2>
               <p className="t-body section-description">{PRODUCT.description}</p>
               {isDemoMode && <p className="t-caption demo-caption">데모 모드, 실제 센서와 연결되지 않음</p>}
             </header>
@@ -123,7 +137,7 @@ export default function App() {
           </div>
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter onNavigate={navigateTo} />
     </>
   )
 }

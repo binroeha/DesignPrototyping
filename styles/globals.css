@@ -94,7 +94,7 @@
 
 * { box-sizing: border-box; }
 html { min-width: 320px; background: var(--color-bg-surface); scroll-behavior: smooth; scroll-padding-top: var(--header-h); }
-html.is-intro-playing { overflow: hidden; }
+html.is-transitioning { overflow: hidden; }
 body { min-width: 320px; margin: 0; background: var(--color-bg-surface); color: var(--color-text-primary); font-family: var(--font-sans); }
 :focus-visible { outline: 2px solid var(--color-border-active); outline-offset: 2px; }
 button { border: 0; font: inherit; cursor: pointer; }
@@ -166,7 +166,6 @@ a { color: inherit; text-decoration: none; }
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cpath d='M40 32v16M32 40h16M120 112v16M112 120h16' stroke='%23ffffff' stroke-opacity='0.55' stroke-width='2'/%3E%3C/svg%3E"),
     rgba(9, 45, 99, 0.42);
-  cursor: pointer;
 }
 .intro-transition.is-load { opacity: 1; transform: scale(1); transition: all var(--duration-instant) var(--easing-enter); }
 .intro-transition.is-end { transform: scale(1) perspective(9000px) rotateX(-90deg); }
@@ -202,7 +201,7 @@ a { color: inherit; text-decoration: none; }
 /* ============================================================
    히어로: 스크롤 조립 장면
    ============================================================ */
-.sun-scene { position: relative; height: 460vh; background: var(--gradient-sky-haze); }
+.sun-scene { position: relative; height: 560vh; background: var(--gradient-sky-haze); }
 .sun-scene-placeholder { background: var(--pattern-triangles), var(--gradient-sky-haze); }
 .sun-stage {
   position: sticky;
@@ -266,6 +265,7 @@ a { color: inherit; text-decoration: none; }
 }
 .sun-hint i { width: 12px; height: 12px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); animation: hint-bob 1.2s var(--easing-standard) infinite alternate; }
 @keyframes hint-bob { to { translate: 0 6px; } }
+.sun-hint-next { opacity: 0; }
 
 .sun-progress {
   position: absolute;
@@ -293,7 +293,7 @@ a { color: inherit; text-decoration: none; }
 .sun-progress-bar { height: 3px; overflow: hidden; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.7); }
 .sun-progress-bar span { display: block; height: 100%; transform: scaleX(0); transform-origin: left center; background: var(--color-bg-accent); }
 @media (max-width: 767px) {
-  .sun-scene { height: 420vh; }
+  .sun-scene { height: 520vh; }
   .sun-step-tag { top: auto; bottom: 108px; }
   .section-tag-label { font-size: 16px; line-height: 28px; }
   .sun-progress li { font-size: 0; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import * as THREE from 'three'
 import { PRODUCT } from '../product'
+import { TRANSITION_CLASS } from './PageTransition'
 
 /*
  * 스크롤 진행도(0→1)에 따라
@@ -38,6 +39,15 @@ const SHAPES = [
   { kind: 'tri', color: '#c7f4fb', left: '44%', top: '84%', size: 13, rotate: 70, dir: -1, speed: 0.8 },
   { kind: 'square', color: '#f9dce8', left: '82%', top: '76%', size: 14, rotate: -12, dir: 1, speed: 1 },
 ] as const
+
+/*
+ * 섹션 스크롤(raw 0→1) 구간
+ *   0 ~ ANIM_END        조립 → 점등 → 흔들림 → 정지 (애니메이션 진행도 0→1)
+ *   ANIM_END ~ EXIT_AT  정지 상태 유지 (조금 더 내려도 그대로)
+ *   EXIT_AT ~           전환(로딩 화면) 후 흔들리는 햇님 페이지로 이동
+ */
+const ANIM_END = 0.8
+const EXIT_AT = 0.92
 
 const TRI = '50,8 94,88 6,88'
 const SQUARE = '12,12 88,12 88,88 12,88'
@@ -128,12 +138,15 @@ function addBox(
   return mesh
 }
 
-export function SunSwingScene() {
+export function SunSwingScene({ onExit }: { onExit?: () => void }) {
   const sectionRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const progressRef = useRef<HTMLSpanElement>(null)
   const hintRef = useRef<HTMLDivElement>(null)
+  const nextHintRef = useRef<HTMLDivElement>(null)
+  const onExitRef = useRef(onExit)
+  onExitRef.current = onExit
   const shapeRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [step, setStep] = useState(0)
 
@@ -443,10 +456,15 @@ export function SunSwingScene() {
       const scrollable = Math.max(1, bounds.height - stage.clientHeight)
       return clamp01((stickyTop - bounds.top) / scrollable)
     }
+    const toAnimation = (raw: number) => clamp01(raw / ANIM_END)
+    const isTransitioning = () => document.documentElement.classList.contains(TRANSITION_CLASS)
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let targetProgress = sectionProgress()
+    let rawProgress = sectionProgress()
+    let targetProgress = toAnimation(rawProgress)
     let currentProgress = targetProgress
+    // 이미 섹션 끝을 지나 있으면(새로고침 등) 다시 위로 올라올 때까지 전환을 걸지 않는다.
+    let exitArmed = rawProgress < ANIM_END
     let elapsed = 0
     let swingAmplitude = 0
     let swingPhase = 0
@@ -552,6 +570,10 @@ export function SunSwingScene() {
       updateShapes(p)
       if (progressRef.current) progressRef.current.style.transform = `scaleX(${p})`
       if (hintRef.current) hintRef.current.style.opacity = String(1 - clamp01(p / 0.04))
+      if (nextHintRef.current) {
+        const hold = smoothstep((rawProgress - ANIM_END) / 0.03) * (1 - smoothstep((rawProgress - EXIT_AT + 0.01) / 0.01))
+        nextHintRef.current.style.opacity = String(hold)
+      }
 
       let nextStep = 0
       STEPS.forEach((entry, index) => {
@@ -574,8 +596,20 @@ export function SunSwingScene() {
       animationFrame = 0
     }
     const updateProgress = () => {
-      targetProgress = sectionProgress()
+      rawProgress = sectionProgress()
+      targetProgress = toAnimation(rawProgress)
       startRendering()
+
+      if (isTransitioning()) {
+        // 전환 중 스크롤 이동이 끝난 위치를 기준으로 다시 무장 여부만 정한다.
+        exitArmed = rawProgress < ANIM_END
+        return
+      }
+      if (rawProgress < ANIM_END) exitArmed = true
+      else if (exitArmed && rawProgress >= EXIT_AT) {
+        exitArmed = false
+        onExitRef.current?.()
+      }
     }
     const resize = () => {
       const width = Math.max(1, stage.clientWidth)
@@ -584,7 +618,8 @@ export function SunSwingScene() {
       camera.aspect = width / height
       camera.updateProjectionMatrix()
       updateCamera(currentProgress)
-      targetProgress = sectionProgress()
+      rawProgress = sectionProgress()
+      targetProgress = toAnimation(rawProgress)
       startRendering()
     }
     const onPointerDown = (event: PointerEvent) => {
@@ -687,6 +722,10 @@ export function SunSwingScene() {
           </svg>
           <span className="section-tag-label">{STEPS[step].label}</span>
           <span className="section-tag-sub">STEP {String(step + 1).padStart(2, '0')}</span>
+        </div>
+        <div className="sun-hint sun-hint-next" ref={nextHintRef} aria-hidden="true">
+          <span>더 내리면 햇님 페이지로</span>
+          <i />
         </div>
         <div className="sun-hint" ref={hintRef} aria-hidden="true">
           <span>스크롤해서 조립하기</span>
