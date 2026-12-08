@@ -49,6 +49,9 @@ public class CubeWorld : MonoBehaviour
     /// <summary>처음 심어져 있는 나무 수. 시대마다 같은 수의 건물을 짓는다.</summary>
     public const int InitialTrees = 6;
     const int MaxRocks = 30;
+    // 바위는 인간과 부딪치지 않는다 (인간이 바위를 지나쳐 걸어갈 수 있게).
+    public const int RockLayer = 8;
+    public const int PersonLayer = 9;
 
     public static CubeWorld Instance { get; private set; }
     public Rigidbody Body { get; private set; }
@@ -515,6 +518,7 @@ public class CubeWorld : MonoBehaviour
         PropsRoot = new GameObject("Props").transform;
         rootedRoot = new GameObject("RootedTrees").transform;
         rootedRoot.SetParent(WorldRoot, false);
+        Physics.IgnoreLayerCollision(RockLayer, PersonLayer, true);
 
         // 땅: 흙층 + 잔디층 (테라리움처럼 단면이 보인다)
         // (위치와 크기는 LayoutShell에서 세상 크기에 맞춰 정한다)
@@ -692,6 +696,15 @@ public class CubeWorld : MonoBehaviour
                 child.localPosition += new Vector3(0f, groundShift, 0f);
     }
 
+    /// <summary>사이버펑크 시대: 잔디 대신 어두운 금속 바닥, 흙 단면엔 네온 띠. 꽃과 풀은 사라진다.</summary>
+    public void SetCyberGround(bool cyber)
+    {
+        grass.GetComponent<MeshRenderer>().sharedMaterial = Mat(cyber ? Hex("#23263a") : Hex("#a8d98a"));
+        dirt.GetComponent<MeshRenderer>().sharedMaterial = Mat(cyber ? Hex("#2f3145") : Hex("#d8b48a"));
+        dirtBand.GetComponent<MeshRenderer>().sharedMaterial = cyber ? Unlit(Hex("#ff4fd8")) : Mat(Hex("#c49a6c"));
+        foreach (var (t, _, _, _) in decorations) t.gameObject.SetActive(!cyber);
+    }
+
     /// <summary>다음 시대: 세상을 한 단계 키운다 (부드럽게).</summary>
     public void GrowTo(float scale) => targetScale = scale;
 
@@ -714,6 +727,7 @@ public class CubeWorld : MonoBehaviour
         Color baseColor = Color.Lerp(color, Color.black, 0.18f);
 
         var go = new GameObject("Person");
+        go.layer = PersonLayer;
         go.transform.SetParent(PropsRoot, false);
         go.transform.SetPositionAndRotation(WorldRoot.TransformPoint(local), WorldRoot.rotation * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
 
@@ -799,6 +813,7 @@ public class CubeWorld : MonoBehaviour
     void SpawnRock(Vector3 local, float size)
     {
         var go = new GameObject("Rock");
+        go.layer = RockLayer;
         go.transform.SetParent(PropsRoot, false);
         go.transform.SetPositionAndRotation(WorldRoot.TransformPoint(local), Random.rotation);
         go.transform.localScale = new Vector3(size, size * Random.Range(0.6f, 0.85f), size * Random.Range(0.8f, 1.1f));

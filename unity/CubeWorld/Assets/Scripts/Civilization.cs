@@ -27,9 +27,11 @@ public class Civilization : MonoBehaviour
     readonly List<GameObject> babelParts = new();
     readonly List<Person> entered = new();
     readonly List<GameObject> roads = new();
+    readonly List<GameObject> grid = new();     // 사이버펑크 바닥의 네온 격자
     readonly List<Vector3> roadNodes = new();   // 길이 지나는 건물 앞 지점 (RootedRoot 기준)
     CubeWorld world;
     float doneTime;
+    float stuckTime;        // 잔해가 남았는데 아무도 못 치우고 있는 시간
     bool advancing;
     int collected;          // 이번 시대에 인간이 치운 잔해 수
     bool towerOpen;         // 바벨탑을 짓기 시작함: 인간들이 탑 앞으로 모여든다
@@ -83,10 +85,12 @@ public class Civilization : MonoBehaviour
 
         Count(out int standing, out int total, out int debris);
 
-        // 인간이 한 명도 없으면 잔해를 치울 수 없으니 저절로 치운다.
-        if (debris > 0 && ActivePeople() == 0)
+        // 인간이 한 명도 없거나, 세상 밖으로 튕겨 나갔거나, 한참 동안 아무도 못 닿으면 저절로 치운다.
+        bool calm = !world.Quaking && world.TiltAngle < 20f;   // 인간이 걸을 수 있을 때만 센다
+        stuckTime = debris > 0 ? (calm ? stuckTime + Time.deltaTime : stuckTime) : 0f;
+        if (debris > 0)
             foreach (var item in new List<Uprootable>(Debris()))
-                Collect(item);
+                if (ActivePeople() == 0 || stuckTime > 15f || OutOfWorld(item)) Collect(item);
 
         if (total == 0 || standing > 0 || debris > 0)
         {
@@ -115,6 +119,8 @@ public class Civilization : MonoBehaviour
         world.GrowTo(Mathf.Pow(1.15f, (int)Current));
         world.Report();
         while (world.Growing) yield return null;
+        // 사이버펑크 시대부터는 땅이 네온 격자가 깔린 금속 바닥으로 바뀐다.
+        if (Current >= Era.Cyber) CyberGround();
         yield return new WaitForSeconds(0.3f);
 
         if (Current == Era.Babel) yield return BuildBabel();
@@ -236,6 +242,13 @@ public class Civilization : MonoBehaviour
         return best;
     }
 
+    bool OutOfWorld(Uprootable item)
+    {
+        Vector3 p = world.WorldRoot.InverseTransformPoint(item.transform.position);
+        float h = CubeWorld.Half;
+        return Mathf.Abs(p.x) > h || Mathf.Abs(p.z) > h || p.y < CubeWorld.GroundTop - 0.5f || p.y > h;
+    }
+
     /// <summary>인간이 손댄 잔해: 다음 건물 재료로 가져간다 (작아지며 사라짐).</summary>
     void Collect(Uprootable item)
     {
@@ -244,6 +257,7 @@ public class Civilization : MonoBehaviour
         else buildings.Remove(item);
         foreach (var c in item.GetComponents<Collider>()) c.enabled = false;
         item.gameObject.AddComponent<PopOut>();
+        stuckTime = 0f;
         if (isTree && BuildingEra)
         {
             // 나중에 심은 나무를 치웠다 → 그 나무로 지금 시대의 건물을 하나 더 짓고 길을 잇는다.
@@ -389,6 +403,34 @@ public class Civilization : MonoBehaviour
         pop.delay = delay;
     }
 
+    /// <summary>바닥 전체에 은은한 네온 격자를 깐다 (세상 크기에 맞춰 다시 깐다).</summary>
+    void CyberGround()
+    {
+        world.SetCyberGround(true);
+        foreach (var g in grid) if (g) Destroy(g);
+        grid.Clear();
+        float half = CubeWorld.Half;
+        int lines = Mathf.FloorToInt(half / 0.9f);
+        float step = half / lines;
+        Color[] colors = { CubeWorld.Hex("#1d8fb0"), CubeWorld.Hex("#7a2f8f") };
+        int k = 0;
+        for (int i = -lines + 1; i < lines; i++, k++)
+        {
+            float p = i * step;
+            Color c = colors[(i & 1)];
+            for (int axis = 0; axis < 2; axis++)
+            {
+                var line = new GameObject("GridLine").transform;
+                line.SetParent(world.RootedRoot, false);
+                line.localPosition = axis == 0 ? new Vector3(p, CubeWorld.GroundTop, 0f) : new Vector3(0f, CubeWorld.GroundTop, p);
+                Vector3 size = axis == 0 ? new Vector3(0.025f, 0.004f, half * 2f) : new Vector3(half * 2f, 0.004f, 0.025f);
+                RoadPart(PrimitiveType.Cube, line, new Vector3(0f, 0.002f, 0f), size, c, true);
+                grid.Add(line.gameObject);
+                Unfold(line, 0.05f * k);
+            }
+        }
+    }
+
     /// <summary>길이 꺾이는 곳: 둥글게 메워 이음매를 감춘다.</summary>
     void RoadJoint(Era era, Vector3 at, float delay)
     {
@@ -514,7 +556,7 @@ public class Civilization : MonoBehaviour
             box.size = new Vector3(r * 1.45f, tierHeight, r * 1.45f);
 
             var pop = tier.gameObject.AddComponent<PopIn>();
-            pop.delay = i * 0.4f;
+            pop.delay = i * 0.75f;   // 인간들이 다 모여 들어갈 시간을 두고 천천히 쌓는다
             pop.speckTime = i == 0 ? 0.6f : 0.12f;
             if (i == 0) pop.onDone = () => doorReady = true;   // 1층이 서면 문으로 들어가기 시작
             last = pop.delay + pop.speckTime + pop.growTime;
@@ -567,6 +609,7 @@ public class Civilization : MonoBehaviour
         StopAllCoroutines();
         advancing = false;
         doneTime = 0f;
+        stuckTime = 0f;
         collected = 0;
         towerOpen = false;
         doorReady = false;
@@ -574,6 +617,9 @@ public class Civilization : MonoBehaviour
         foreach (var road in roads) if (road) Destroy(road);
         roads.Clear();
         roadNodes.Clear();
+        foreach (var g in grid) if (g) Destroy(g);
+        grid.Clear();
+        world.SetCyberGround(false);
         // 탑 안에 있던 인간은 리셋에서 지워지도록 다시 꺼내 둔다.
         foreach (var person in entered) if (person) person.gameObject.SetActive(true);
         entered.Clear();

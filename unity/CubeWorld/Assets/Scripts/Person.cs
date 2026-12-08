@@ -46,7 +46,7 @@ public class Person : MonoBehaviour
         switch (state)
         {
             case State.Walking:
-                if (!worldCalm || !grounded || uprightAngle > 35f || body.linearVelocity.magnitude > 3f)
+                if (!worldCalm || !grounded || uprightAngle > 35f || body.linearVelocity.magnitude > 5f)
                 {
                     state = State.Tumbling;
                     calmTime = 0f;
@@ -124,7 +124,7 @@ public class Person : MonoBehaviour
             // 할 일이 있으면 서둘러 걷는다. (세상이 커질수록 길이 머니 조금 더 빨리)
             // 모일 자리에 도착했으면 제자리에서 기다린다.
             if (toTarget.magnitude > 0.15f)
-                desired = toTarget.normalized * baseSpeed * (2.2f + world.SunLevel) * Mathf.Sqrt(CubeWorld.Scale);
+                desired = toTarget.normalized * baseSpeed * (civ.TowerOpen ? 3.4f : 2.8f + world.SunLevel) * Mathf.Sqrt(CubeWorld.Scale);
         }
         else if (Time.time >= idleUntil)
         {
