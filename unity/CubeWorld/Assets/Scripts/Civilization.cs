@@ -5,8 +5,10 @@ using UnityEngine;
 /// <summary>
 /// 인류의 진화.
 /// 나무가 모두 뽑히면 → 나무집(15°) → 중세 건물(30°) → 아파트(45°) → 사이버펑크 빌딩(60°)
-/// 각 시대의 건물이 모두 무너지면 인간들이 잔해를 치우고 더 튼튼한 다음 시대 건물을 짓는다.
-/// 사이버펑크 빌딩마저 무너지면 바벨탑을 쌓아 태양을 떨어뜨리고, 천장을 깨고, 무중력 우주로 탈출한다.
+/// 무너진 나무·건물은 일어선 인간이 걸어가 손을 대야 치워진다. 모두 무너지고 모두 치워지면
+/// 세상이 15% 커지고, 더 튼튼한 다음 시대 건물이 지어진다.
+/// 사이버펑크 빌딩마저 무너지면 바벨탑을 쌓고, 모든 인간이 탑에 들어가면 태양을 떨어뜨린다.
+/// 그 뒤 세상을 붙잡던 틀이 전부 터져 나가고 모두 무중력 우주로 탈출한다.
 /// 괄호 안 각도는 그 시대 건물을 무너뜨리는 데 필요한 최소 기울기.
 /// </summary>
 public class Civilization : MonoBehaviour
@@ -22,64 +24,191 @@ public class Civilization : MonoBehaviour
 
     readonly List<Uprootable> buildings = new();
     readonly List<GameObject> babelParts = new();
+    readonly List<Person> entered = new();
     CubeWorld world;
-    float calmTime;
+    float doneTime;
     bool advancing;
+    int collected;          // 이번 시대에 인간이 치운 잔해 수
+    bool towerOpen;         // 바벨탑 문이 열려 인간들이 들어가는 중
+    Transform babelRoot;
+    Vector3 doorLocal;
+    float towerTopLocal;
+    float towerRadius = 1.6f;
+    const float TouchReach = 0.45f;
+    const float DoorReach = 0.6f;
+
+    public int Entered => entered.Count;
 
     void Awake() => world = GetComponent<CubeWorld>();
 
-    /// <summary>지금 시대에 서 있는 것 / 전체 (나무 시대에는 나무)</summary>
-    public void Count(out int standing, out int total)
+    IReadOnlyList<Uprootable> Items => Current == Era.Trees ? world.Trees : buildings;
+
+    /// <summary>지금 시대에 서 있는 것 / 전체 / 아직 안 치운 잔해 (나무 시대에는 나무)</summary>
+    public void Count(out int standing, out int total, out int debris)
     {
         standing = 0;
-        total = 0;
-        if (Current == Era.Trees)
+        debris = 0;
+        total = collected;
+        if (Current >= Era.Babel) return;
+        foreach (var item in Items)
         {
-            foreach (var tree in world.Trees) if (tree) { total++; if (tree.Rooted) standing++; }
-            return;
+            if (!item) continue;
+            total++;
+            if (item.Rooted) standing++;
+            else debris++;
         }
-        foreach (var b in buildings) if (b) { total++; if (b.Rooted) standing++; }
     }
 
     void Update()
     {
         if (advancing || Current >= Era.Babel) return;
 
-        Count(out int standing, out int total);
-        if (total == 0 || standing > 0)
+        Count(out int standing, out int total, out int debris);
+
+        // 인간이 한 명도 없으면 잔해를 치울 수 없으니 저절로 치운다.
+        if (debris > 0 && ActivePeople() == 0)
+            foreach (var item in new List<Uprootable>(Items))
+                if (item && !item.Rooted) Collect(item);
+
+        if (total == 0 || standing > 0 || debris > 0)
         {
-            calmTime = 0f;
+            doneTime = 0f;
             return;
         }
-
-        // 다 무너졌다. 흔들림이 잦아들면 인간들이 다시 짓기 시작한다.
-        bool calm = !world.Quaking && world.TiltAngle < 12f && world.AngularSpeed < 60f;
-        calmTime = calm ? calmTime + Time.deltaTime : 0f;
-        if (calmTime > 1.5f) StartCoroutine(Advance());
+        // 다 무너지고 다 치웠다 → 잠시 뒤 다음 시대
+        doneTime += Time.deltaTime;
+        if (doneTime > 0.8f) StartCoroutine(Advance());
     }
 
     IEnumerator Advance()
     {
         advancing = true;
-        calmTime = 0f;
-
-        // 무너진 잔해(나무는 재료로)를 치운다.
-        if (Current == Era.Trees) world.ClearFallenTrees();
-        else ClearBuildings();
-        yield return new WaitForSeconds(0.9f);
+        doneTime = 0f;
+        buildings.Clear();
+        collected = 0;
 
         Current++;
+        // 세상이 15% 커진다 (물체 크기는 그대로). 다 커질 때까지 기다렸다가 짓는다.
+        world.GrowTo(Mathf.Pow(1.15f, (int)Current));
+        world.Report();
+        while (world.Growing) yield return null;
+        yield return new WaitForSeconds(0.3f);
+
         if (Current == Era.Babel) yield return BuildBabel();
         else BuildEra(Current);
         world.Report();
         advancing = false;
     }
 
-    void ClearBuildings()
+    int ActivePeople()
     {
-        for (int i = 0; i < buildings.Count; i++)
-            if (buildings[i]) buildings[i].gameObject.AddComponent<PopOut>().delay = i * 0.08f;
-        buildings.Clear();
+        int n = 0;
+        foreach (var p in world.People) if (p && p.gameObject.activeSelf) n++;
+        return n;
+    }
+
+    // =====================================================================
+    //  인간이 향할 곳: 잔해 또는 바벨탑 문
+    // =====================================================================
+
+    /// <summary>걷고 있는 인간이 지금 가야 할 곳. 없으면 false (그냥 산책).</summary>
+    public bool TryGetGoal(Vector3 from, out Vector3 goal)
+    {
+        goal = default;
+        if (towerOpen && babelRoot != null)
+        {
+            goal = babelRoot.TransformPoint(WaypointToDoor(babelRoot.InverseTransformPoint(from)));
+            return true;
+        }
+        if (Current >= Era.Babel || advancing) return false;
+        float best = float.MaxValue;
+        foreach (var item in Items)
+        {
+            if (!item || item.Rooted) continue;
+            Vector3 p = ClosestPoint(item, from);
+            float d = (p - from).sqrMagnitude;
+            if (d < best)
+            {
+                best = d;
+                goal = p;
+            }
+        }
+        return best < float.MaxValue;
+    }
+
+    /// <summary>목표에 닿았으면 잔해를 치우거나 탑에 들어간다. 탑에 들어가면 true.</summary>
+    public bool TryReach(Person person, Vector3 from)
+    {
+        Vector3 up = world.WorldUp;
+        if (towerOpen && babelRoot != null)
+        {
+            Vector3 door = babelRoot.TransformPoint(doorLocal);
+            if (Vector3.ProjectOnPlane(door - from, up).magnitude < DoorReach)
+            {
+                entered.Add(person);
+                person.gameObject.SetActive(false);
+                world.Report();
+                return true;
+            }
+            return false;
+        }
+        if (Current >= Era.Babel || advancing) return false;
+        foreach (var item in Items)
+        {
+            if (!item || item.Rooted) continue;
+            if (Vector3.ProjectOnPlane(ClosestPoint(item, from) - from, up).magnitude < TouchReach)
+            {
+                Collect(item);
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 탑 뒤쪽에 있는 인간은 곧장 가면 벽에 막히므로, 탑을 빙 돌아 문 쪽으로 가는 중간 지점을 준다.
+    /// (탑 기준 좌표, 문은 -Z 방향)
+    /// </summary>
+    Vector3 WaypointToDoor(Vector3 local)
+    {
+        Vector2 flat = new Vector2(local.x, local.z);
+        float doorAngle = -90f;
+        float myAngle = Mathf.Atan2(flat.y, flat.x) * Mathf.Rad2Deg;
+        float diff = Mathf.DeltaAngle(myAngle, doorAngle);
+        if (Mathf.Abs(diff) < 35f || flat.magnitude < 0.1f) return doorLocal;
+        // 문 쪽으로 50°씩 돌아가며 탑에서 조금 떨어진 원 위를 걷는다.
+        float next = (myAngle + Mathf.Sign(diff) * Mathf.Min(50f, Mathf.Abs(diff))) * Mathf.Deg2Rad;
+        float ring = towerRadius + 0.7f;
+        return new Vector3(Mathf.Cos(next) * ring, doorLocal.y, Mathf.Sin(next) * ring);
+    }
+
+    static Vector3 ClosestPoint(Uprootable item, Vector3 from)
+    {
+        Vector3 best = item.transform.position;
+        float bestDistance = float.MaxValue;
+        foreach (var c in item.GetComponents<Collider>())
+        {
+            if (!c.enabled) continue;
+            Vector3 p = c.ClosestPoint(from);
+            float d = (p - from).sqrMagnitude;
+            if (d < bestDistance)
+            {
+                bestDistance = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>인간이 손댄 잔해: 다음 건물 재료로 가져간다 (작아지며 사라짐).</summary>
+    void Collect(Uprootable item)
+    {
+        if (Current == Era.Trees) world.RemoveTree(item);
+        else buildings.Remove(item);
+        foreach (var c in item.GetComponents<Collider>()) c.enabled = false;
+        item.gameObject.AddComponent<PopOut>();
+        collected++;
+        world.Report();
     }
 
     void BuildEra(Era era)
@@ -116,13 +245,18 @@ public class Civilization : MonoBehaviour
 
     IEnumerator BuildBabel()
     {
-        var root = new GameObject("Babel").transform;
-        root.SetParent(world.RootedRoot, false);
-        root.localPosition = new Vector3(0f, CubeWorld.GroundTop, 0f);
-        babelParts.Add(root.gameObject);
+        babelRoot = new GameObject("Babel").transform;
+        babelRoot.SetParent(world.RootedRoot, false);
+        babelRoot.localPosition = new Vector3(0f, CubeWorld.GroundTop, 0f);
+        babelParts.Add(babelRoot.gameObject);
 
-        const int tiers = 7;
-        const float tierHeight = 0.72f;
+        // 태양 바로 아래까지 닿도록 커진 세상 높이에 맞춰 층 수를 정한다.
+        float sunBottom = CubeWorld.Half - 0.75f - 0.4f;
+        float height = sunBottom - CubeWorld.GroundTop - 0.35f;
+        int tiers = Mathf.Max(5, Mathf.FloorToInt(height / 0.72f));
+        float tierHeight = height / tiers;
+        const float baseRadius = 1.6f;
+        towerRadius = baseRadius;
         Color[] stone = { CubeWorld.Hex("#e3c48f"), CubeWorld.Hex("#d4b07a") };
         Color ledge = CubeWorld.Hex("#b48c5c");
         Color window = CubeWorld.Hex("#5a4632");
@@ -130,54 +264,91 @@ public class Civilization : MonoBehaviour
 
         for (int i = 0; i < tiers; i++)
         {
-            float r = 1.35f - i * 0.14f;
+            float r = Mathf.Lerp(baseRadius, 0.45f, i / (float)(tiers - 1));
             var tier = new GameObject("Tier").transform;
-            tier.SetParent(root, false);
+            tier.SetParent(babelRoot, false);
             tier.localPosition = new Vector3(0f, i * tierHeight, 0f);
             world.Part(PrimitiveType.Cylinder, tier, new Vector3(0f, tierHeight / 2f, 0f), new Vector3(r * 2f, tierHeight / 2f, r * 2f), stone[i % 2]);
             world.Part(PrimitiveType.Cylinder, tier, new Vector3(0f, tierHeight - 0.02f, 0f), new Vector3(r * 2f + 0.14f, 0.03f, r * 2f + 0.14f), ledge);
-            // 층마다 아치 창문이 빙 둘러 있다.
             int windows = Mathf.Max(4, Mathf.RoundToInt(r * 6f));
             for (int w = 0; w < windows; w++)
             {
                 float a = (w + (i % 2) * 0.5f) / windows * Mathf.PI * 2f;
+                if (i == 0 && Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 270f)) < 25f) continue; // 문 자리
                 var win = world.Part(PrimitiveType.Cube, tier, new Vector3(Mathf.Cos(a) * r, tierHeight * 0.45f, Mathf.Sin(a) * r), new Vector3(0.05f, 0.24f, 0.13f), window);
                 win.transform.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f);
+            }
+            if (i == 0)
+            {
+                // 인간들이 들어가는 큰 문 (앞쪽 -Z)
+                world.Part(PrimitiveType.Cube, tier, new Vector3(0f, 0.3f, -r + 0.02f), new Vector3(0.5f, 0.6f, 0.08f), CubeWorld.Hex("#2a1f16"));
+                world.Part(PrimitiveType.Cylinder, tier, new Vector3(0f, 0.6f, -r + 0.02f), new Vector3(0.5f, 0.04f, 0.5f), CubeWorld.Hex("#2a1f16"));
+                doorLocal = new Vector3(0f, 0.3f, -r);
             }
             var box = tier.gameObject.AddComponent<BoxCollider>();
             box.center = new Vector3(0f, tierHeight / 2f, 0f);
             box.size = new Vector3(r * 1.45f, tierHeight, r * 1.45f);
 
             var pop = tier.gameObject.AddComponent<PopIn>();
-            pop.delay = i * 0.55f;
-            pop.speckTime = i == 0 ? 0.6f : 0.15f;
+            pop.delay = i * 0.4f;
+            pop.speckTime = i == 0 ? 0.6f : 0.12f;
             last = pop.delay + pop.speckTime + pop.growTime;
         }
+        towerTopLocal = tiers * tierHeight;
 
-        // 꼭대기 첨탑이 태양을 들이받는다.
+        // 탑이 다 쌓이면 문이 열리고, 모든 인간이 들어갈 때까지 기다린다.
+        yield return new WaitForSeconds(last + 0.2f);
+        towerOpen = true;
+        world.Report();
+        while (ActivePeople() > 0) yield return null;
+        towerOpen = false;
+        yield return new WaitForSeconds(0.8f);
+
+        // 모두 들어갔다 → 꼭대기 첨탑이 솟아 태양을 들이받는다.
         var spire = new GameObject("Spire").transform;
-        spire.SetParent(root, false);
-        spire.localPosition = new Vector3(0f, tiers * tierHeight, 0f);
-        world.MeshPart("SpireCone", spire, MeshFactory.Cone(), Vector3.zero, new Vector3(0.6f, 0.75f, 0.6f), CubeWorld.Hex("#c99a5b"));
+        spire.SetParent(babelRoot, false);
+        spire.localPosition = new Vector3(0f, towerTopLocal, 0f);
+        world.MeshPart("SpireCone", spire, MeshFactory.Cone(), Vector3.zero, new Vector3(0.6f, 0.9f, 0.6f), CubeWorld.Hex("#c99a5b"));
         var spirePop = spire.gameObject.AddComponent<PopIn>();
-        spirePop.delay = last + 0.1f;
-        spirePop.speckTime = 0.12f;
-
-        yield return new WaitForSeconds(spirePop.delay + spirePop.speckTime + spirePop.growTime * 0.6f);
+        spirePop.speckTime = 0.15f;
+        yield return new WaitForSeconds(spirePop.speckTime + spirePop.growTime * 0.6f);
         world.DropSun();
+
+        // 세상을 붙잡던 틀이 전부 터져 나간다.
         yield return new WaitForSeconds(2.2f);
-        world.BreakCeiling();
-        yield return new WaitForSeconds(1.2f);
+        world.Explode();
+        yield return new WaitForSeconds(0.5f);
+
+        // 탑 꼭대기에서 인간들이 무중력 우주로 쏟아져 나온다.
         world.BeginEscape();
+        Vector3 top = babelRoot.TransformPoint(new Vector3(0f, towerTopLocal + 0.6f, 0f));
+        foreach (var person in entered)
+        {
+            if (!person) continue;
+            person.transform.position = top + Random.insideUnitSphere * 0.5f;
+            person.gameObject.SetActive(true);
+            person.Nudge();
+            person.GetComponent<Rigidbody>().linearVelocity = (Random.onUnitSphere + world.WorldUp) * 0.8f;
+        }
+        entered.Clear();
         Current = Era.Escape;
+        world.Report();
     }
+
+    public bool TowerOpen => towerOpen;
 
     /// <summary>세계 리셋: 처음(나무 시대)으로 되돌린다.</summary>
     public void ResetEra()
     {
         StopAllCoroutines();
         advancing = false;
-        calmTime = 0f;
+        doneTime = 0f;
+        collected = 0;
+        towerOpen = false;
+        babelRoot = null;
+        // 탑 안에 있던 인간은 리셋에서 지워지도록 다시 꺼내 둔다.
+        foreach (var person in entered) if (person) person.gameObject.SetActive(true);
+        entered.Clear();
         foreach (var b in buildings) if (b) Destroy(b.gameObject);
         foreach (var part in babelParts) if (part) Destroy(part);
         buildings.Clear();

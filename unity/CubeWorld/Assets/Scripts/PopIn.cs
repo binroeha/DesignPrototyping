@@ -156,3 +156,21 @@ public class PopOut : MonoBehaviour
         if (t >= 1f) Destroy(gameObject);
     }
 }
+
+/// <summary>폭발로 튕겨 나간 조각: 무중력 우주에서 계속 날아가며 돈다.</summary>
+public class Flyer : MonoBehaviour
+{
+    public Vector3 velocity;
+    public Vector3 spin;
+    float age;
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        age += dt;
+        velocity *= Mathf.Exp(-dt * 0.15f);
+        transform.position += velocity * dt;
+        transform.Rotate(spin * Mathf.Rad2Deg * dt, Space.World);
+        if (age > 25f) Destroy(gameObject);
+    }
+}

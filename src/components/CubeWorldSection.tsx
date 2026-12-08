@@ -218,6 +218,8 @@ export function CubeWorldSection({
               <span className={`chip${era >= 5 ? ' is-on' : ''}`}>
                 {ERA_NAMES[era]}
                 {era < 5 && world.total > 0 && ` · 남은 ${ERA_THINGS[era]} ${world.standing}/${world.total}`}
+                {era < 5 && world.debris > 0 && ` · 치울 잔해 ${world.debris}`}
+                {era === 5 && ` · 탑에 들어간 인간 ${world.entered}/${world.people}`}
               </span>
               {world.quaking && <span className="chip is-on">지진 중</span>}
               {world.zeroG && <span className="chip is-on">무중력</span>}
@@ -318,12 +320,15 @@ export function CubeWorldSection({
               </ol>
               <p className="t-caption card-meta">
                 {era === 0
-                  ? '나무가 모두 뽑히면 인간들이 나무집을 지어요'
+                  ? '나무가 뽑히면 일어난 인간이 가서 만져야 치워져요. 다 치우면 세상이 커지고 나무집을 지어요'
                   : era < 5
-                    ? `${world?.minTilt ?? 0}° 이상 기울여야 ${ERA_SUBJECTS[era]} 무너져요. 모두 무너지면 더 튼튼한 건물을 지어요`
+                    ? `${world?.minTilt ?? 0}° 이상 기울여야 ${ERA_SUBJECTS[era]} 무너져요. 인간들이 잔해를 다 치우면 세상이 15% 커지고 더 튼튼한 건물을 지어요`
                     : era === 5
-                      ? '바벨탑이 태양에 닿으려 하고 있어요…'
-                      : '천장이 깨지고 인간들이 무중력 우주로 떠나요'}
+                      ? world?.sunFallen
+                        ? '태양이 떨어졌어요. 세상을 붙잡던 틀이 터지려 해요…'
+                        : '모든 인간이 탑에 들어가면 꼭대기가 태양을 떨어뜨려요'
+                      : '틀이 터져 나가고 인간들이 무중력 우주로 떠나요'}
+                {world && world.scale > 1.001 && ` · 세상 크기 ×${world.scale.toFixed(2)}`}
               </p>
             </div>
           </section>
