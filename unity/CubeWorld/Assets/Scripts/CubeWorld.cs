@@ -688,12 +688,17 @@ public class CubeWorld : MonoBehaviour
     /// 기울기 0°: 밤 (어두운 남색 하늘, 희미한 달빛, 꺼진 태양, 별)
     /// 기울일수록: 태양이 켜지며 새벽빛을 지나 밝은 낮이 된다.
     /// </summary>
-    // 태양 밝기 50%부터는 눈이 편한 기본 낮 밝기로 고정한다. 그 아래(0~50%)에서 밤 → 노을 → 낮이 모두 지나간다.
+    // 0~50%: 밤 → 노을 → 낮으로 색이 바뀐다.
+    // 50~100%: 색은 낮 그대로, 밝기만 기본 낮 밝기의 70%에서 100%까지 점점 밝아진다.
     const float FullDayAt = 0.5f;
+    const float DayDimming = 0.7f;   // 50%일 때의 밝기 비율
 
     void ApplySun()
     {
         float level = Mathf.Clamp01(SunLevel / FullDayAt);
+        float noon = Mathf.InverseLerp(FullDayAt, 1f, SunLevel);
+        // 밤 밝기는 그대로 두고, 밤보다 밝은 부분만 줄인다. 0~50%에서는 70%, 그 뒤로 100%까지 부드럽게 올라간다.
+        float bright = Mathf.Lerp(DayDimming, 1f, Mathf.SmoothStep(0f, 1f, noon));
         // 처음 조금만 기울여도 태양에 불이 들어오는 것이 보이도록 빠르게 올라가는 곡선
         float glowUp = Mathf.Sqrt(level);
 
@@ -703,7 +708,7 @@ public class CubeWorld : MonoBehaviour
         if (sunLight != null)
         {
             // 낮에 화면이 하얗게 날아가지 않도록 최대 밝기는 조금 눌러 둔다.
-            sunLight.intensity = level * 1.0f;
+            sunLight.intensity = level * bright;
             sunLight.color = Color.Lerp(sunColor, Color.white, 0.25f);
         }
         if (glow != null)
@@ -716,13 +721,14 @@ public class CubeWorld : MonoBehaviour
         if (keyLight != null)
         {
             // 한낮에는 또렷한 흰 햇빛과 진한 그림자, 노을 무렵에는 낮고 따뜻한 빛
-            keyLight.intensity = Mathf.Lerp(0.18f, 0.88f, Mathf.Pow(level, 0.8f));
+            keyLight.intensity = Mathf.Lerp(0.18f, 0.18f + (0.88f - 0.18f) * bright, Mathf.Pow(level, 0.8f));
             keyLight.color = Ramp(KeyLightRamp, level);
             keyLight.shadowStrength = Mathf.Lerp(0.25f, 0.7f, level);
         }
-        RenderSettings.ambientLight = Ramp(AmbientRamp, level);
+        RenderSettings.ambientLight = Color.Lerp(AmbientRamp[0], Ramp(AmbientRamp, level), bright);
 
-        if (mainCamera != null) mainCamera.backgroundColor = Ramp(SkyRamp, level);
+        // 하늘은 밝기를 덜 줄여서 칙칙한 회색이 되지 않게 한다.
+        if (mainCamera != null) mainCamera.backgroundColor = Ramp(SkyRamp, level) * Mathf.Lerp(0.86f, 1f, (bright - DayDimming) / (1f - DayDimming));
 
         // 별은 밤에만. 태양이 15% 밝아지면 모두 사라진다.
         float night = 1f - Mathf.Clamp01(level / 0.3f);
