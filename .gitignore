@@ -20,3 +20,12 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# macOS
+.DS_Store
+
+# Unity WebGL 빌드 결과는 사이트에 그대로 올라가야 하므로 위의 build/ 규칙에서 뺀다.
+!public/cubeworld/Build/
+
+# 로컬 참고 자료 (압축본)
+figma-make-guidelines 2/guidelines.zip

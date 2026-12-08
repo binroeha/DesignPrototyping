@@ -10,6 +10,8 @@ import { MAX_POINTS, PRODUCT } from './product'
 import { connectSensor, disconnectSensor, loadPower, setLedPower } from './lib/device'
 import type { Reading, Status } from './lib/device'
 import { isDemoMode } from './lib/supabase'
+import { CubeWorldSection } from './components/CubeWorldSection'
+import { jumpToLiveEnd, liveEndTop, worldLine } from './lib/worldScroll'
 
 // three.js 번들은 따로 불러오고, 그동안 같은 크기의 자리를 잡아 둔다.
 const SunSwingScene = lazy(() =>
@@ -58,6 +60,49 @@ export default function App() {
         armed = false
         playTransition(() => jumpToHeroProgress(HOLD_AT))
       }
+    }
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    return () => window.removeEventListener('scroll', check)
+  }, [playTransition])
+
+  // 대시보드 끝에서 더 내려가면 전환 후 상자 속 세계로,
+  // 세계 맨 위에서 더 올라가면 전환 후 대시보드 끝으로 돌아간다.
+  const backToDashboard = useCallback(() => playTransition(jumpToLiveEnd), [playTransition])
+  useEffect(() => {
+    const THRESHOLD = 48
+    let upArmed = false
+    let downAnchor: number | null = null
+    let lastY = window.scrollY
+    const check = () => {
+      const y = window.scrollY
+      const line = worldLine()
+      if (document.documentElement.classList.contains(TRANSITION_CLASS)) {
+        upArmed = y >= line - 2
+        downAnchor = null
+        lastY = y
+        return
+      }
+      if (y >= line - 2) {
+        upArmed = true
+        downAnchor = null
+      } else if (upArmed && y < line - THRESHOLD) {
+        upArmed = false
+        playTransition(jumpToLiveEnd)
+      } else {
+        const rest = liveEndTop()
+        if (y > rest + 2) {
+          // 세계 섹션이 화면 아래로 비치기 시작한 지점부터 더 내려가면 넘어간다.
+          if (downAnchor === null) downAnchor = Math.max(rest, Math.min(y, lastY))
+          if (y > lastY && y > downAnchor + THRESHOLD) {
+            downAnchor = null
+            playTransition(() => jumpToSection('world'))
+          }
+        } else {
+          downAnchor = null
+        }
+      }
+      lastY = y
     }
     check()
     window.addEventListener('scroll', check, { passive: true })
@@ -165,6 +210,13 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        <CubeWorldSection
+          status={status}
+          onToggleConnect={handleConnect}
+          sensorValue={readings.at(-1)?.value}
+          onBack={backToDashboard}
+        />
       </main>
       <SiteFooter onNavigate={navigateTo} />
     </>

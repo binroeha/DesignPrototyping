@@ -1,0 +1,283 @@
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import '../../styles/cubeworld.css'
+import { ConnectionControl } from './ConnectionControl'
+import type { Status } from '../lib/device'
+import { isDemoMode } from '../lib/supabase'
+import { loadCubeWorld, onCubeWorldProgress, type UnityInstance, type WorldState } from '../lib/cubeWorld'
+
+const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
+type Phase = 'idle' | 'loading' | 'ready' | 'error'
+
+export function CubeWorldSection({
+  status,
+  onToggleConnect,
+  sensorValue,
+  onBack,
+}: {
+  status: Status
+  onToggleConnect: () => void
+  /** 센서 기울기(도). 앞으로 +, 뒤로 - */
+  sensorValue: number | undefined
+  onBack: () => void
+}) {
+  const sectionRef = useRef<HTMLElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const dragLayerRef = useRef<HTMLDivElement>(null)
+  const instanceRef = useRef<UnityInstance | null>(null)
+  const dragRef = useRef<{ id: number; x: number; y: number } | null>(null)
+  const [shouldLoad, setShouldLoad] = useState(false)
+  const [visible, setVisible] = useState(false)
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [progress, setProgress] = useState(0)
+  const [attempt, setAttempt] = useState(0)
+  const [world, setWorld] = useState<WorldState | null>(null)
+
+  const ready = phase === 'ready'
+  const send = useCallback((method: string, value?: string | number) => {
+    instanceRef.current?.SendMessage('CubeWorld', method, value)
+  }, [])
+
+  // 대시보드를 보고 있을 때 미리 내려받기 시작한다.
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section) return
+    const preload = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) setShouldLoad(true)
+      },
+      { rootMargin: '100% 0px' },
+    )
+    const onScreen = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+    preload.observe(section)
+    onScreen.observe(section)
+    return () => {
+      preload.disconnect()
+      onScreen.disconnect()
+    }
+  }, [])
+
+  useEffect(() => onCubeWorldProgress(setProgress), [])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!shouldLoad || !canvas) return
+    let active = true
+    setPhase('loading')
+    loadCubeWorld(canvas)
+      .then((instance) => {
+        if (!active) return
+        instanceRef.current = instance
+        setPhase('ready')
+      })
+      .catch((error: unknown) => {
+        console.error('상자 속 세계를 불러오지 못했습니다.', error)
+        if (active) setPhase('error')
+      })
+    return () => {
+      active = false
+    }
+  }, [shouldLoad, attempt])
+
+  useEffect(() => {
+    const onState = (event: Event) => setWorld((event as CustomEvent<WorldState>).detail)
+    window.addEventListener('cubeworld:state', onState)
+    return () => window.removeEventListener('cubeworld:state', onState)
+  }, [])
+
+  // 센서 기울기를 세계 회전으로 보낸다. 데모 모드의 가짜 값은 보내지 않는다.
+  const sensorLive = status === 'connected' && !isDemoMode && sensorValue !== undefined
+  useEffect(() => {
+    if (!ready) return
+    if (sensorLive) send('SetTilt', sensorValue)
+    else send('ClearTilt')
+  }, [ready, sensorLive, sensorValue, send])
+
+  // 화면 밖에 있을 때는 세계를 멈춰 둔다.
+  useEffect(() => {
+    if (ready) send('SetPaused', visible ? 0 : 1)
+  }, [ready, visible, send])
+
+  // 마우스 휠은 카메라 확대·축소에만 쓴다. 페이지가 같이 스크롤되지 않도록 passive를 끈다.
+  useEffect(() => {
+    const layer = dragLayerRef.current
+    if (!layer || !ready) return
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1
+      const delta = Math.max(-200, Math.min(200, event.deltaY * scale))
+      if (delta !== 0) send('Zoom', delta)
+    }
+    layer.addEventListener('wheel', onWheel, { passive: false })
+    return () => layer.removeEventListener('wheel', onWheel)
+  }, [ready, send])
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!ready) return
+    event.preventDefault() // 끄는 동안 주변 글자가 선택되지 않게
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.id !== event.pointerId) return
+    const dx = event.clientX - drag.x
+    const dy = event.clientY - drag.y
+    drag.x = event.clientX
+    drag.y = event.clientY
+    if (dx !== 0 || dy !== 0) send('Drag', `${dx},${dy}`)
+  }
+  const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.id !== event.pointerId) return
+    dragRef.current = null
+    send('EndDrag')
+  }
+
+  const sunPercent = Math.round((world?.sun ?? 0) * 100)
+  const people = world?.people ?? 0
+
+  return (
+    <section className="cube-world" id="world" ref={sectionRef} aria-labelledby="world-title">
+      <div className="cube-world-inner">
+        <div className="cube-world-stage">
+          <canvas ref={canvasRef} className="cube-world-canvas" id="cube-world-canvas" tabIndex={-1} aria-label="상자 속 세계 3D 화면" />
+          <div
+            ref={dragLayerRef}
+            className={`cube-world-drag${ready ? ' is-ready' : ''}`}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
+            aria-hidden="true"
+          />
+
+          {!ready && (
+            <div className="cube-world-loading" role="status">
+              {phase === 'error' ? (
+                <>
+                  <p className="t-label">세계를 불러오지 못했어요</p>
+                  <button className="t-label connection-button" type="button" onClick={() => setAttempt((n) => n + 1)}>
+                    다시 시도
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="t-label">상자 속 세계를 여는 중…</p>
+                  <div className="cube-world-progress" aria-hidden="true">
+                    <span style={{ width: `${Math.round(progress * 100)}%` }} />
+                  </div>
+                  <p className="t-caption">{Math.round(progress * 100)}%</p>
+                </>
+              )}
+            </div>
+          )}
+
+          <button className="t-label cube-world-back" type="button" onClick={onBack}>
+            <span aria-hidden="true">↑</span> 대시보드
+          </button>
+
+          {ready && world && (
+            <div className="cube-world-hud" aria-live="polite">
+              <span className="chip">
+                넘어진 인간 {world.fallen}/{world.people}
+              </span>
+              {world.uprooted > 0 && (
+                <span className="chip">
+                  뽑힌 나무 {world.uprooted}/{world.trees}
+                </span>
+              )}
+              {world.quaking && <span className="chip is-on">지진 중</span>}
+              {world.zeroG && <span className="chip is-on">무중력</span>}
+            </div>
+          )}
+
+          {ready && <p className="t-caption cube-world-hint">끌어서 둘러보고, 스크롤로 확대·축소해요</p>}
+
+          {/* 패널을 스크롤하지 않아도 항상 보이는 리셋 버튼 */}
+          <button className="t-label cube-world-reset-float" type="button" onClick={() => send('ResetWorld')} disabled={!ready}>
+            <span aria-hidden="true">↺</span> 세계 리셋
+          </button>
+        </div>
+
+        <aside className="cube-world-panel">
+          <header className="section-header cube-world-header">
+            <p className="t-eyebrow">- WORLD -</p>
+            <h2 id="world-title" className="t-title">
+              상자 속 세계
+            </h2>
+            <p className="t-body section-description">
+              제품 가운데의 상자를 흔들고 돌리면 안의 세계도 함께 돌아요. 많이 기울일수록 인조 태양이 밝아집니다.
+            </p>
+          </header>
+
+          <section className="card cube-world-card" aria-label="센서와 태양">
+            <ConnectionControl status={status} onToggle={onToggleConnect} />
+            <div className="card-divider" />
+            <div className="cube-world-meter">
+              <div className="cube-world-meter-head">
+                <span className="t-label">인조 태양</span>
+                <span className="t-label cube-world-number">
+                  {sunPercent}%{sunPercent < 3 && ' · 밤'}
+                </span>
+              </div>
+              <div className="cube-world-sunbar" aria-hidden="true">
+                <span style={{ width: `${sunPercent}%` }} />
+              </div>
+              <p className="t-caption card-meta">
+                세계 기울기 {Math.round(world?.tilt ?? 0)}°
+                {sensorLive && ` · 센서 ${Math.round(sensorValue ?? 0)}°`}
+              </p>
+            </div>
+          </section>
+
+          <section className="card cube-world-card" aria-label="세계 조작">
+            <div className="control-row">
+              <div className="control-copy">
+                <span className="t-label control-name">인간</span>
+                <span className="t-caption card-meta">{people}명이 살고 있어요</span>
+              </div>
+              <div className="cube-world-stepper">
+                <button type="button" onClick={() => send('RemovePerson')} disabled={!ready || people === 0} aria-label="인간 한 명 줄이기">
+                  −
+                </button>
+                <span className="cube-world-number" aria-hidden="true">
+                  {people}
+                </span>
+                <button type="button" onClick={() => send('AddPerson')} disabled={!ready || people >= 60} aria-label="인간 한 명 추가하기">
+                  +
+                </button>
+              </div>
+            </div>
+            <div className="card-divider" />
+            <div className="cube-world-actions">
+              <button className="t-label cube-world-action" type="button" onClick={() => send('PlantTree')} disabled={!ready}>
+                나무 심기
+              </button>
+              <button className="t-label cube-world-action" type="button" onClick={() => send('DropRock')} disabled={!ready}>
+                바위 떨어뜨리기
+              </button>
+              <button className="t-label cube-world-action" type="button" onClick={() => send('Earthquake')} disabled={!ready}>
+                지진 일으키기
+              </button>
+              <button
+                className={`t-label cube-world-action${world?.zeroG ? ' is-on' : ''}`}
+                type="button"
+                onClick={() => send('ToggleZeroG')}
+                disabled={!ready}
+                aria-pressed={world?.zeroG ?? false}
+              >
+                무중력
+              </button>
+              <button className="t-label cube-world-action is-wide" type="button" onClick={() => send('CycleCamera')} disabled={!ready}>
+                시점 · {CAMERA_LABELS[world?.camera ?? 0]}
+              </button>
+            </div>
+          </section>
+
+          <button className="t-label connection-button cube-world-reset" type="button" onClick={() => send('ResetWorld')} disabled={!ready}>
+            세계 초기화
+          </button>
+        </aside>
+      </div>
+    </section>
+  )
+}

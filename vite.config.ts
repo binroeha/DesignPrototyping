@@ -43,6 +43,7 @@ react(),
       watch: {
         ignored: [
           '**/.figma/**',
+          '**/unity/**',
 ],
       },
     },

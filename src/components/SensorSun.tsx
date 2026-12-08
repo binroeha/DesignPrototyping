@@ -16,7 +16,8 @@ export function SensorSun({
   const level =
     currentValue === undefined
       ? 0
-      : Math.min(1, Math.max(0, (currentValue - SENSOR_MIN) / (SENSOR_MAX - SENSOR_MIN)))
+      : // 앞(+)·뒤(−) 어느 쪽으로 기울여도 크기만큼 흔들린다.
+        Math.min(1, Math.max(0, (Math.abs(currentValue) - SENSOR_MIN) / (SENSOR_MAX - SENSOR_MIN)))
   const responseLevel = Math.sqrt(level)
   motionLevelRef.current = responseLevel
 

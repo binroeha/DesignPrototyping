@@ -20,7 +20,7 @@ export function SensorChart({ readings }: { readings: Reading[] }) {
             const x =
               chartLeft +
               (index / (readings.length - 1)) * (width - chartLeft - chartRight)
-            const value = Math.min(SENSOR_MAX, Math.max(SENSOR_MIN, reading.value))
+            const value = Math.min(SENSOR_MAX, Math.max(SENSOR_MIN, Math.abs(reading.value)))
             const y = chartTop + (1 - value / SENSOR_MAX) * chartRange
             return `${x.toFixed(1)},${y.toFixed(1)}`
           })

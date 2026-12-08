@@ -1,0 +1,40 @@
+using UnityEngine;
+
+/// <summary>
+/// 땅에 박혀 있는 나무. 세계가 너무 많이 기울거나 세게 흔들리면 뿌리째 뽑혀 굴러다닌다.
+/// 박혀 있는 동안에는 세계(키네마틱 몸체)의 일부라서 함께 돈다.
+/// </summary>
+public class Uprootable : MonoBehaviour
+{
+    public float uprootTilt = 60f;
+    public float mass = 3f;
+    public bool Rooted { get; private set; } = true;
+
+    void FixedUpdate()
+    {
+        if (!Rooted) return;
+        var world = CubeWorld.Instance;
+        if (world == null) return;
+        bool tooTilted = world.TiltAngle > uprootTilt;
+        bool tooFast = world.AngularSpeed > 320f;
+        bool quake = world.Quaking && Random.value < 0.006f;
+        if (tooTilted || tooFast || quake) Uproot();
+    }
+
+    public void Uproot()
+    {
+        if (!Rooted) return;
+        Rooted = false;
+        var world = CubeWorld.Instance;
+        Vector3 velocity = world.Body.GetPointVelocity(transform.position);
+        transform.SetParent(world.PropsRoot, true);
+        var body = gameObject.AddComponent<Rigidbody>();
+        body.mass = mass;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        body.angularDamping = 0.4f;
+        body.linearVelocity = velocity;
+        // 뽑히는 순간 살짝 튀어 오른다.
+        body.AddForce(world.WorldUp * 1.5f, ForceMode.VelocityChange);
+    }
+}

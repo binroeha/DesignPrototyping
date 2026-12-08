@@ -1,0 +1,803 @@
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Scripting;
+
+/// <summary>
+/// 상자 속 세계.
+/// 유리 큐브(제품 가운데의 네모난 상자) 안에 평원, 나무, 바위, 체스말 인간들이 있다.
+/// 센서 기울기에 따라 세계 전체(키네마틱 몸체)가 돌아가고,
+/// 중력은 그대로라서 안의 것들이 미끄러지고 구르며 난장판이 된다.
+/// 화면 드래그·스크롤은 카메라만 움직인다 (세계 회전, 태양 밝기, 중력에는 영향 없음).
+///
+/// 웹 페이지는 unityInstance.SendMessage("CubeWorld", 메서드, 값)으로 아래 [Preserve] 메서드를 부른다.
+/// </summary>
+public class CubeWorld : MonoBehaviour
+{
+    // ---------- 에디터에서 연결하는 참조 (CubeWorldSetup이 자동으로 채움) ----------
+    public Material opaqueMaterial;
+    public Material glassMaterial;
+    public Material sunMaterial;
+    public Material glowMaterial;
+    public Camera mainCamera;
+    public Light keyLight;
+
+    // ---------- 크기 ----------
+    public const float Size = 8f;               // 큐브 안쪽 한 변
+    public const float Half = Size / 2f;
+    public const float GroundTop = -2.2f;       // 잔디 윗면 높이 (세계 좌표 기준)
+    const float WallThickness = 1.5f;           // 빠르게 돌아도 뚫고 나가지 않도록 두껍게
+
+    // ---------- 센서 ----------
+    // 센서 dev 값(앞으로 +, 뒤로 -, 단위: 도)을 세계 회전으로 바꾼다.
+    // 앞으로 기울였을 때 세계의 위쪽이 화면 쪽으로 오도록 -1. 방향이 반대면 1로 바꾼다.
+    const float SensorSign = -1f;
+    const float SensorScale = 1.2f;
+    // 태양 밝기 곡선은 Arduino 스케치와 같게 맞춘다 (HOLD_ZONE 6°, MAX_DEV 60°, GAMMA 1.8).
+    const float SunMinTilt = 6f;
+    const float SunMaxTilt = 60f;
+    const float SunGamma = 1.8f;
+
+    const int MaxPeople = 60;
+    const int MaxTrees = 24;
+    const int MaxRocks = 30;
+
+    public static CubeWorld Instance { get; private set; }
+    public Rigidbody Body { get; private set; }
+    public Transform WorldRoot { get; private set; }
+    public Transform PropsRoot { get; private set; }
+    public Vector3 WorldUp => WorldRoot.up;
+    public float TiltAngle { get; private set; }
+    public float AngularSpeed { get; private set; }
+    public float SunLevel { get; private set; }
+    public bool ZeroG { get; private set; }
+    public bool Quaking => Time.time < quakeUntil;
+
+    Transform rootedRoot;   // 땅에 박힌 나무 (세계와 함께 돈다)
+    Transform sun;
+    Transform glow;
+    Light sunLight;
+    Material sunMat;
+    Material glowMat;
+    readonly List<Person> people = new();
+    readonly List<Uprootable> trees = new();
+    readonly List<Rigidbody> rocks = new();
+    readonly Dictionary<Color, Material> materials = new();
+    PhysicsMaterial personPhysics;
+    PhysicsMaterial rockPhysics;
+
+    bool sensorActive;
+    float sensorTarget;
+    float sensorAngle;
+    float sensorVelocity;
+    // 드래그·스크롤로 바꾸는 카메라 궤도 (세계에는 영향 없음)
+    float orbitYaw;
+    float orbitPitch;
+    float orbitZoom = 1f;
+    float cameraInputTime = -10f;
+    const float MinZoom = 0.55f;
+    const float MaxZoom = 1.8f;
+    float quakeUntil;
+    int cameraMode;
+    Person followTarget;
+    float reportTimer;
+    bool paused;
+
+    static readonly Color[] PeopleColors =
+    {
+        Hex("#99d1fa"), Hex("#fd8da2"), Hex("#ffc94d"), Hex("#b9a7f0"),
+        Hex("#8fdcc2"), Hex("#ffffff"), Hex("#336ca5"), Hex("#ff9a6b"),
+    };
+    static readonly Color[] FlowerColors = { Hex("#fd8da2"), Hex("#ffffff"), Hex("#ffc94d"), Hex("#b9a7f0") };
+    static readonly Color[] RockColors = { Hex("#b9bcc4"), Hex("#a7a9b3"), Hex("#cfcfd6") };
+    static readonly Color[] LeafColors = { Hex("#7fc77a"), Hex("#9bd57f"), Hex("#6dbb86") };
+
+    // 하늘: 기울기 0°(밤) → 새벽 → 낮
+    static readonly Color SkyNight = Hex("#0f1630");
+    static readonly Color SkyDawn = Hex("#f4b8a0");
+    static readonly Color SkyDay = Hex("#fff3d6");
+    static readonly Color SunOff = Hex("#5b4a3c");   // 꺼진 전구처럼
+    static readonly Color SunDim = Hex("#ffb547");
+    static readonly Color SunBright = Hex("#fff8dc");
+    static readonly Color MoonLight = new Color(0.55f, 0.65f, 1f);
+    static readonly Color DayLight = new Color(1f, 0.97f, 0.92f);
+
+    Transform starsRoot;
+    readonly List<Transform> stars = new();
+    readonly List<float> starSizes = new();
+
+    // =====================================================================
+    //  생명주기
+    // =====================================================================
+
+    void Awake()
+    {
+        Instance = this;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // 페이지 스크롤·키보드 입력을 빼앗지 않는다.
+        WebGLInput.captureAllKeyboardInput = false;
+#endif
+        Application.targetFrameRate = 60;
+        Time.fixedDeltaTime = 1f / 60f;
+        Physics.gravity = new Vector3(0f, -9.81f, 0f);
+        Physics.defaultSolverIterations = 12;
+        Physics.defaultSolverVelocityIterations = 4;
+        Physics.defaultMaxDepenetrationVelocity = 6f;
+
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowResolution = ShadowResolution.Medium;
+        QualitySettings.shadowDistance = 30f;
+        QualitySettings.antiAliasing = 4;
+
+        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.fog = false;
+
+        personPhysics = new PhysicsMaterial("Person") { dynamicFriction = 0.6f, staticFriction = 0.7f, bounciness = 0.25f };
+        rockPhysics = new PhysicsMaterial("Rock") { dynamicFriction = 0.7f, staticFriction = 0.8f, bounciness = 0.1f };
+
+        BuildStaticWorld();
+        Populate();
+    }
+
+    void Start() => WebBridge.Ready();
+
+    void FixedUpdate()
+    {
+        float dt = Time.fixedDeltaTime;
+
+        // 센서 값은 1초에 몇 번만 들어오므로 부드럽게 따라간다.
+        sensorAngle = Mathf.SmoothDampAngle(sensorAngle, sensorActive ? sensorTarget : 0f, ref sensorVelocity, 0.12f, 720f, dt);
+
+        // 세계 회전은 센서만 정한다. 화면 드래그는 카메라만 돌린다.
+        Quaternion target = Quaternion.AngleAxis(sensorAngle * SensorSign * SensorScale, Vector3.right);
+        Vector3 position = Vector3.zero;
+
+        if (Quaking)
+        {
+            float k = Mathf.Clamp01((quakeUntil - Time.time) / 0.8f);
+            float t = Time.time;
+            position = new Vector3(Mathf.Sin(t * 31f), Mathf.Sin(t * 27f + 1.3f) * 0.6f, Mathf.Sin(t * 35f + 2.1f)) * 0.22f * k;
+            target *= Quaternion.Euler(Mathf.Sin(t * 23f) * 6f * k, 0f, Mathf.Sin(t * 29f + 0.7f) * 6f * k);
+        }
+
+        // 한 스텝에 너무 많이 돌면 물체가 벽을 뚫으므로 제한한다.
+        Quaternion next = Quaternion.RotateTowards(Body.rotation, target, 9f);
+        AngularSpeed = Quaternion.Angle(Body.rotation, next) / dt;
+        Body.MoveRotation(next);
+        Body.MovePosition(Vector3.MoveTowards(Body.position, position, 0.4f));
+        TiltAngle = Vector3.Angle(next * Vector3.up, Vector3.up);
+    }
+
+    void Update()
+    {
+        if (paused) return;
+        float dt = Time.deltaTime;
+
+        // 인조 태양: 기울기가 클수록 밝아진다.
+        float x = Mathf.Clamp01((TiltAngle - SunMinTilt) / (SunMaxTilt - SunMinTilt));
+        float targetLevel = Mathf.Pow(x, SunGamma);
+        SunLevel = Mathf.Lerp(SunLevel, targetLevel, 1f - Mathf.Exp(-dt * 5f));
+        ApplySun();
+
+        ContainEscapees();
+
+        reportTimer -= dt;
+        if (reportTimer <= 0f)
+        {
+            reportTimer = 0.2f;
+            Report();
+        }
+    }
+
+    void LateUpdate()
+    {
+        if (mainCamera == null) return;
+        Vector3 position;
+        Vector3 lookAt;
+        Vector3 orbitUp = Vector3.up;
+        if (cameraMode == 2 && (followTarget == null || !followTarget)) followTarget = people.Count > 0 ? people[Random.Range(0, people.Count)] : null;
+
+        if (cameraMode == 1)
+        {
+            position = new Vector3(0f, 21f, -5.5f);
+            lookAt = new Vector3(0f, -1f, 0f);
+        }
+        else if (cameraMode == 2 && followTarget != null)
+        {
+            // 인간 시점: 고른 인간의 등 뒤 위쪽에서 따라간다.
+            Transform p = followTarget.transform;
+            Vector3 up = WorldUp;
+            Vector3 back = Vector3.ProjectOnPlane(-p.forward, up);
+            if (back.sqrMagnitude < 0.01f) back = Vector3.ProjectOnPlane(Vector3.back, up);
+            position = p.position + back.normalized * 1.6f + up * 0.9f;
+            lookAt = p.position + up * 0.2f;
+            orbitUp = up;
+        }
+        else
+        {
+            // 큐브가 어느 방향으로 돌아도(모서리까지 약 6.9) 화면 안에 들어오는 거리
+            lookAt = new Vector3(0f, -0.3f, 0f);
+            Vector3 offset = new Vector3(0f, 4.9f, -21.7f); // 거리 약 22
+            // 세로로 긴 화면에서는 좌우가 잘리지 않도록 더 멀리 물러난다.
+            float halfWidth = Mathf.Tan(18f * Mathf.Deg2Rad) * mainCamera.aspect;
+            float needed = 7.4f / Mathf.Max(halfWidth, 0.01f);
+            position = lookAt + offset.normalized * Mathf.Max(offset.magnitude, needed);
+        }
+
+        // 드래그·스크롤로 정한 궤도를 기본 시점 위에 얹는다.
+        position = Orbit(lookAt, position, orbitUp);
+
+        // 손으로 움직이는 동안에는 바로바로 따라오게 한다.
+        float speed = Time.unscaledTime - cameraInputTime < 0.4f ? 14f : 4f;
+        float k = 1f - Mathf.Exp(-Time.deltaTime * speed);
+        Transform cam = mainCamera.transform;
+        cam.position = Vector3.Lerp(cam.position, position, k);
+        Quaternion look = Quaternion.LookRotation(lookAt - cam.position, Vector3.up);
+        cam.rotation = Quaternion.Slerp(cam.rotation, look, k * 1.5f);
+        mainCamera.fieldOfView = Mathf.Lerp(mainCamera.fieldOfView, cameraMode == 2 ? 55f : 36f, k);
+
+        if (glow != null) glow.rotation = cam.rotation;
+    }
+
+    /// <summary>기본 카메라 위치를 pivot 기준으로 좌우(yaw)·위아래(pitch)로 돌리고 거리(zoom)를 바꾼다.</summary>
+    Vector3 Orbit(Vector3 pivot, Vector3 from, Vector3 up)
+    {
+        Vector3 offset = from - pivot;
+        float distance = offset.magnitude * orbitZoom;
+        Vector3 flat = Vector3.ProjectOnPlane(offset, up);
+        if (flat.sqrMagnitude < 0.0001f) flat = Vector3.ProjectOnPlane(Vector3.back, up);
+        float elevation = 90f - Vector3.Angle(offset, up);
+        elevation = Mathf.Clamp(elevation + orbitPitch, -60f, 85f) * Mathf.Deg2Rad;
+        Vector3 horizontal = Quaternion.AngleAxis(orbitYaw, up) * flat.normalized;
+        Vector3 direction = horizontal * Mathf.Cos(elevation) + up * Mathf.Sin(elevation);
+        return pivot + direction.normalized * distance;
+    }
+
+    // =====================================================================
+    //  웹 페이지에서 부르는 명령
+    // =====================================================================
+
+    /// <summary>센서 기울기(도). 앞으로 +, 뒤로 -.</summary>
+    [Preserve] public void SetTilt(float degrees)
+    {
+        sensorActive = true;
+        sensorTarget = Mathf.Clamp(degrees, -120f, 120f);
+    }
+
+    /// <summary>센서 연결이 끊기면 원래 자세로 돌아간다.</summary>
+    [Preserve] public void ClearTilt() => sensorActive = false;
+
+    /// <summary>"dx,dy" 화면 픽셀 이동량. 끌면 카메라가 큐브 주위를 돈다 (세계는 그대로).</summary>
+    [Preserve] public void Drag(string delta)
+    {
+        string[] parts = delta.Split(',');
+        if (parts.Length != 2) return;
+        if (!float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float dx)) return;
+        if (!float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float dy)) return;
+        orbitYaw = Mathf.Repeat(orbitYaw + dx * 0.3f + 180f, 360f) - 180f;
+        orbitPitch = Mathf.Clamp(orbitPitch + dy * 0.25f, -75f, 75f);
+        cameraInputTime = Time.unscaledTime;
+    }
+
+    /// <summary>드래그가 끝났을 때. 카메라는 놓은 자리에 그대로 둔다.</summary>
+    [Preserve] public void EndDrag() { }
+
+    /// <summary>마우스 휠 이동량(픽셀). 아래로 굴리면 멀어지고 위로 굴리면 가까워진다.</summary>
+    [Preserve] public void Zoom(float delta)
+    {
+        orbitZoom = Mathf.Clamp(orbitZoom * Mathf.Exp(delta * 0.0015f), MinZoom, MaxZoom);
+        cameraInputTime = Time.unscaledTime;
+    }
+
+    [Preserve] public void AddPerson()
+    {
+        if (people.Count >= MaxPeople) return;
+        // 하늘(태양 근처)에서 떨어뜨린다.
+        Vector3 local = RandomGroundPoint(0.3f);
+        local.y = Half - 1.6f;
+        SpawnPerson(local);
+    }
+
+    [Preserve] public void RemovePerson()
+    {
+        if (people.Count == 0) return;
+        Person last = people[^1];
+        people.RemoveAt(people.Count - 1);
+        if (followTarget == last) followTarget = null;
+        Destroy(last.gameObject);
+    }
+
+    [Preserve] public void PlantTree()
+    {
+        if (trees.Count >= MaxTrees) return;
+        SpawnTree(RandomGroundPoint(0.6f));
+    }
+
+    [Preserve] public void DropRock()
+    {
+        if (rocks.Count >= MaxRocks) return;
+        Vector3 local = RandomGroundPoint(0.4f);
+        local.y = Half - 1.4f;
+        SpawnRock(local, Random.Range(0.45f, 0.8f));
+    }
+
+    [Preserve] public void Earthquake() => quakeUntil = Time.time + 2.6f;
+
+    [Preserve] public void ToggleZeroG()
+    {
+        ZeroG = !ZeroG;
+        Physics.gravity = ZeroG ? Vector3.zero : new Vector3(0f, -9.81f, 0f);
+        if (!ZeroG) return;
+        foreach (var person in people) person.Nudge();
+        foreach (var rock in rocks)
+        {
+            rock.AddForce(Random.onUnitSphere * 0.6f + Vector3.up * 0.5f, ForceMode.VelocityChange);
+            rock.AddTorque(Random.onUnitSphere * 2f, ForceMode.VelocityChange);
+        }
+    }
+
+    /// <summary>정면 → 위 → 인간 시점 순서로 바꾼다.</summary>
+    [Preserve] public void CycleCamera()
+    {
+        cameraMode = (cameraMode + 1) % 3;
+        if (cameraMode == 2) followTarget = people.Count > 0 ? people[Random.Range(0, people.Count)] : null;
+        if (cameraMode == 2 && followTarget == null) cameraMode = 0;
+        Report();
+    }
+
+    /// <summary>난장판이 된 세계를 처음 상태로 되돌린다.</summary>
+    [Preserve] public void ResetWorld()
+    {
+        foreach (var person in people) if (person) Destroy(person.gameObject);
+        foreach (var tree in trees) if (tree) Destroy(tree.gameObject);
+        foreach (var rock in rocks) if (rock) Destroy(rock.gameObject);
+        people.Clear();
+        trees.Clear();
+        rocks.Clear();
+        followTarget = null;
+
+        orbitYaw = 0f;
+        orbitPitch = 0f;
+        orbitZoom = 1f;
+        quakeUntil = 0f;
+        if (ZeroG) ToggleZeroG();
+        // 센서가 기울어 있지 않으면 바로 똑바로 세운다.
+        if (!sensorActive)
+        {
+            Body.position = Vector3.zero;
+            Body.rotation = Quaternion.identity;
+            WorldRoot.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        }
+        Populate();
+        Report();
+    }
+
+    /// <summary>화면에서 안 보일 때 멈춰서 CPU를 아낀다. 1: 멈춤, 0: 재개.</summary>
+    [Preserve] public void SetPaused(int value)
+    {
+        paused = value != 0;
+        Time.timeScale = paused ? 0f : 1f;
+        if (mainCamera != null) mainCamera.enabled = !paused;
+    }
+
+    // =====================================================================
+    //  세계 만들기
+    // =====================================================================
+
+    void BuildStaticWorld()
+    {
+        var world = new GameObject("World");
+        WorldRoot = world.transform;
+        Body = world.AddComponent<Rigidbody>();
+        Body.isKinematic = true;
+        Body.interpolation = RigidbodyInterpolation.Interpolate;
+
+        PropsRoot = new GameObject("Props").transform;
+        rootedRoot = new GameObject("RootedTrees").transform;
+        rootedRoot.SetParent(WorldRoot, false);
+
+        // 땅: 흙층 + 잔디층 (테라리움처럼 단면이 보인다)
+        float dirtTop = GroundTop - 0.22f;
+        Box("Dirt", WorldRoot, new Vector3(0f, (-Half + dirtTop) / 2f, 0f), new Vector3(Size, dirtTop + Half, Size), Hex("#d8b48a"), true);
+        Box("Grass", WorldRoot, new Vector3(0f, (dirtTop + GroundTop) / 2f, 0f), new Vector3(Size, GroundTop - dirtTop, Size), Hex("#a8d98a"), true);
+        // 흙 속 줄무늬
+        Box("DirtBand", WorldRoot, new Vector3(0f, -Half + 0.55f, 0f), new Vector3(Size + 0.002f, 0.18f, Size + 0.002f), Hex("#c49a6c"), false);
+
+        // 보이지 않는 두꺼운 벽 6개
+        for (int axis = 0; axis < 3; axis++)
+        {
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                Vector3 center = Vector3.zero;
+                center[axis] = sign * (Half + WallThickness / 2f);
+                Vector3 size = Vector3.one * (Size + WallThickness * 2f);
+                size[axis] = WallThickness;
+                var wall = new GameObject("Wall");
+                wall.transform.SetParent(WorldRoot, false);
+                wall.transform.localPosition = center;
+                wall.AddComponent<BoxCollider>().size = size;
+            }
+        }
+
+        // 유리
+        var glass = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        glass.name = "Glass";
+        Destroy(glass.GetComponent<Collider>());
+        glass.transform.SetParent(WorldRoot, false);
+        glass.transform.localScale = Vector3.one * (Size + 0.02f);
+        var glassRenderer = glass.GetComponent<MeshRenderer>();
+        glassRenderer.sharedMaterial = glassMaterial;
+        glassRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
+        // 모서리 프레임 12개
+        Color frame = Hex("#f4f1ea");
+        const float bar = 0.16f;
+        for (int axis = 0; axis < 3; axis++)
+        {
+            for (int a = -1; a <= 1; a += 2)
+            {
+                for (int b = -1; b <= 1; b += 2)
+                {
+                    Vector3 position = Vector3.zero;
+                    Vector3 size = Vector3.one * bar;
+                    int u = (axis + 1) % 3;
+                    int v = (axis + 2) % 3;
+                    position[u] = a * (Half + bar / 2f);
+                    position[v] = b * (Half + bar / 2f);
+                    size[axis] = Size + bar * 2f;
+                    Box("Frame", WorldRoot, position, size, frame, false);
+                }
+            }
+        }
+
+        // 인조 태양: 천장 한가운데 매달려 있다.
+        sun = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
+        sun.name = "Sun";
+        sun.SetParent(WorldRoot, false);
+        sun.localPosition = new Vector3(0f, Half - 0.75f, 0f);
+        sun.localScale = Vector3.one * 0.8f;
+        sunMat = new Material(sunMaterial);
+        var sunRenderer = sun.GetComponent<MeshRenderer>();
+        sunRenderer.sharedMaterial = sunMat;
+        sunRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        // 천장에 매다는 줄
+        var rope = Box("SunRope", WorldRoot, new Vector3(0f, Half - 0.2f, 0f), new Vector3(0.05f, 0.4f, 0.05f), Hex("#99d1fa"), false);
+        rope.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+        var lightObject = new GameObject("SunLight");
+        lightObject.transform.SetParent(sun, false);
+        lightObject.transform.localPosition = new Vector3(0f, -0.8f, 0f);
+        sunLight = lightObject.AddComponent<Light>();
+        sunLight.type = LightType.Point;
+        sunLight.range = 14f;
+        sunLight.color = Hex("#ffe2a8");
+        sunLight.shadows = LightShadows.None;
+
+        glow = GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
+        glow.name = "SunGlow";
+        Destroy(glow.GetComponent<Collider>());
+        glow.SetParent(sun, false);
+        glowMat = new Material(glowMaterial) { mainTexture = MeshFactory.GlowTexture() };
+        var glowRenderer = glow.GetComponent<MeshRenderer>();
+        glowRenderer.sharedMaterial = glowMat;
+        glowRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
+        // 잔디 위 꽃과 풀 (장식이라 충돌하지 않는다)
+        for (int i = 0; i < 46; i++)
+        {
+            Vector3 p = new Vector3(Random.Range(-Half + 0.3f, Half - 0.3f), GroundTop, Random.Range(-Half + 0.3f, Half - 0.3f));
+            if (i % 2 == 0)
+            {
+                var flower = Part(PrimitiveType.Sphere, WorldRoot, p + Vector3.up * 0.05f, Vector3.one * 0.09f, FlowerColors[i / 2 % FlowerColors.Length]);
+                flower.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+            else
+            {
+                var tuft = MeshPart("Tuft", WorldRoot, MeshFactory.Cone(), p, new Vector3(0.1f, Random.Range(0.14f, 0.24f), 0.1f), Hex("#8cc771"));
+                tuft.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        // 밤하늘의 별: 큐브 뒤쪽 멀리 흩뿌리고, 태양이 밝아지면 사라진다.
+        starsRoot = new GameObject("Stars").transform;
+        var starMat = new Material(sunMaterial) { color = Hex("#fff6e0") };
+        for (int i = 0; i < 90; i++)
+        {
+            Vector3 dir = Random.onUnitSphere;
+            if (dir.z < -0.2f) dir.z = -dir.z;      // 카메라 뒤쪽(-Z)에는 두지 않는다
+            if (dir.y < -0.15f) dir.y = -dir.y * 0.5f;
+            var star = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
+            Destroy(star.GetComponent<Collider>());
+            star.name = "Star";
+            star.SetParent(starsRoot, false);
+            star.position = dir.normalized * Random.Range(38f, 55f);
+            var starRenderer = star.GetComponent<MeshRenderer>();
+            starRenderer.sharedMaterial = starMat;
+            starRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            starRenderer.receiveShadows = false;
+            stars.Add(star);
+            starSizes.Add(Random.Range(0.12f, 0.32f));
+        }
+
+        ApplySun();
+    }
+
+    void Populate()
+    {
+        var occupied = new List<Vector4>();
+        for (int i = 0; i < 6; i++) SpawnTree(RandomGroundPoint(0.7f, occupied));
+        for (int i = 0; i < 5; i++) SpawnRock(RandomGroundPoint(0.5f, occupied) + Vector3.up * 0.3f, Random.Range(0.4f, 0.75f));
+        for (int i = 0; i < 10; i++)
+        {
+            Vector3 p = RandomGroundPoint(0.3f, occupied);
+            p.y = GroundTop + 0.4f;
+            SpawnPerson(p);
+        }
+    }
+
+    void SpawnPerson(Vector3 local)
+    {
+        Color color = PeopleColors[Random.Range(0, PeopleColors.Length)];
+        Color baseColor = Color.Lerp(color, Color.black, 0.18f);
+
+        var go = new GameObject("Person");
+        go.transform.SetParent(PropsRoot, false);
+        go.transform.SetPositionAndRotation(WorldRoot.TransformPoint(local), WorldRoot.rotation * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+
+        var capsule = go.AddComponent<CapsuleCollider>();
+        capsule.height = 0.62f;
+        capsule.radius = 0.16f;
+        capsule.sharedMaterial = personPhysics;
+
+        var body = go.AddComponent<Rigidbody>();
+        body.mass = 1f;
+        body.linearDamping = 0.05f;
+        body.angularDamping = 0.3f;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        // 무게중심을 받침대 쪽으로 낮춰 오뚝이처럼 선다.
+        body.centerOfMass = new Vector3(0f, -0.12f, 0f);
+
+        // 체스 폰 모양: 받침 → 몸통 → 목 장식 → 머리
+        var visual = new GameObject("Visual").transform;
+        visual.SetParent(go.transform, false);
+        Part(PrimitiveType.Cylinder, visual, new Vector3(0f, -0.28f, 0f), new Vector3(0.34f, 0.03f, 0.34f), baseColor);
+        Part(PrimitiveType.Cylinder, visual, new Vector3(0f, -0.23f, 0f), new Vector3(0.26f, 0.025f, 0.26f), color);
+        Part(PrimitiveType.Cylinder, visual, new Vector3(0f, -0.08f, 0f), new Vector3(0.17f, 0.13f, 0.17f), color);
+        Part(PrimitiveType.Sphere, visual, new Vector3(0f, 0.06f, 0f), new Vector3(0.25f, 0.06f, 0.25f), baseColor);
+        Part(PrimitiveType.Sphere, visual, new Vector3(0f, 0.19f, 0f), Vector3.one * 0.22f, color);
+        Color eye = Hex("#222222");
+        Part(PrimitiveType.Sphere, visual, new Vector3(-0.04f, 0.21f, 0.095f), Vector3.one * 0.032f, eye);
+        Part(PrimitiveType.Sphere, visual, new Vector3(0.04f, 0.21f, 0.095f), Vector3.one * 0.032f, eye);
+
+        var person = go.AddComponent<Person>();
+        person.visual = visual;
+        people.Add(person);
+    }
+
+    void SpawnTree(Vector3 local)
+    {
+        bool pine = Random.value < 0.45f;
+        float height = Random.Range(1.3f, 2.0f);
+        var go = new GameObject(pine ? "Pine" : "Tree");
+        go.transform.SetParent(rootedRoot, false);
+        local.y = GroundTop;
+        go.transform.localPosition = local;
+        go.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+
+        Color trunk = Hex("#a8774f");
+        Color leaf = LeafColors[Random.Range(0, LeafColors.Length)];
+        float trunkHeight = height * (pine ? 0.35f : 0.5f);
+        Part(PrimitiveType.Cylinder, go.transform, new Vector3(0f, trunkHeight / 2f, 0f), new Vector3(0.16f, trunkHeight / 2f, 0.16f), trunk);
+
+        float canopyRadius;
+        if (pine)
+        {
+            canopyRadius = 0.48f;
+            for (int i = 0; i < 3; i++)
+            {
+                float w = 0.95f - i * 0.22f;
+                float y = trunkHeight * 0.7f + i * height * 0.2f;
+                MeshPart("Leaves", go.transform, MeshFactory.Cone(), new Vector3(0f, y, 0f), new Vector3(w, height * 0.38f, w), Color.Lerp(leaf, Hex("#3f8f6a"), 0.35f));
+            }
+        }
+        else
+        {
+            canopyRadius = 0.5f;
+            Part(PrimitiveType.Sphere, go.transform, new Vector3(0f, trunkHeight + 0.32f, 0f), Vector3.one * 0.9f, leaf);
+            Part(PrimitiveType.Sphere, go.transform, new Vector3(0.22f, trunkHeight + 0.12f, 0.1f), Vector3.one * 0.55f, Color.Lerp(leaf, Color.white, 0.12f));
+            Part(PrimitiveType.Sphere, go.transform, new Vector3(-0.2f, trunkHeight + 0.18f, -0.12f), Vector3.one * 0.5f, Color.Lerp(leaf, Color.black, 0.08f));
+        }
+
+        var trunkCollider = go.AddComponent<CapsuleCollider>();
+        trunkCollider.center = new Vector3(0f, trunkHeight / 2f + 0.05f, 0f);
+        trunkCollider.height = trunkHeight + 0.1f;
+        trunkCollider.radius = 0.09f;
+        var canopyCollider = go.AddComponent<SphereCollider>();
+        canopyCollider.center = new Vector3(0f, pine ? height * 0.55f : trunkHeight + 0.3f, 0f);
+        canopyCollider.radius = canopyRadius;
+
+        var uprootable = go.AddComponent<Uprootable>();
+        uprootable.uprootTilt = Random.Range(45f, 85f);
+        uprootable.mass = 2f + height;
+        trees.Add(uprootable);
+    }
+
+    void SpawnRock(Vector3 local, float size)
+    {
+        var go = new GameObject("Rock");
+        go.transform.SetParent(PropsRoot, false);
+        go.transform.SetPositionAndRotation(WorldRoot.TransformPoint(local), Random.rotation);
+        go.transform.localScale = new Vector3(size, size * Random.Range(0.6f, 0.85f), size * Random.Range(0.8f, 1.1f));
+
+        Mesh mesh = MeshFactory.Rock(Random.Range(0, 100000));
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var renderer = go.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = Mat(RockColors[Random.Range(0, RockColors.Length)]);
+        var collider = go.AddComponent<MeshCollider>();
+        collider.sharedMesh = mesh;
+        collider.convex = true;
+        collider.sharedMaterial = rockPhysics;
+
+        var body = go.AddComponent<Rigidbody>();
+        body.mass = 6f * size * size * size + 0.6f;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        body.angularDamping = 0.5f;
+        rocks.Add(body);
+    }
+
+    // =====================================================================
+    //  매 프레임
+    // =====================================================================
+
+    /// <summary>
+    /// 기울기 0°: 밤 (어두운 남색 하늘, 희미한 달빛, 꺼진 태양, 별)
+    /// 기울일수록: 태양이 켜지며 새벽빛을 지나 밝은 낮이 된다.
+    /// </summary>
+    void ApplySun()
+    {
+        float level = SunLevel;
+        // 처음 조금만 기울여도 태양에 불이 들어오는 것이 보이도록 빠르게 올라가는 곡선
+        float glowUp = Mathf.Sqrt(level);
+
+        if (sunMat != null)
+            sunMat.color = level < 0.25f
+                ? Color.Lerp(SunOff, SunDim, glowUp / 0.5f)
+                : Color.Lerp(SunDim, SunBright, (level - 0.25f) / 0.75f);
+        // 낮에 화면이 하얗게 날아가지 않도록 최대 밝기는 조금 눌러 둔다.
+        if (sunLight != null) sunLight.intensity = level * 2.3f;
+        if (glow != null)
+        {
+            glow.localScale = Vector3.one * (1.5f + level * 3.8f);
+            glowMat.SetColor("_TintColor", new Color(1f, 0.78f, 0.35f, glowUp * 0.42f));
+        }
+        if (keyLight != null)
+        {
+            keyLight.intensity = Mathf.Lerp(0.18f, 0.85f, level);
+            keyLight.color = Color.Lerp(MoonLight, DayLight, level);
+            keyLight.shadowStrength = Mathf.Lerp(0.25f, 0.55f, level);
+        }
+        RenderSettings.ambientLight = Color.Lerp(new Color(0.13f, 0.15f, 0.27f), new Color(0.66f, 0.63f, 0.58f), level);
+
+        if (mainCamera != null)
+            mainCamera.backgroundColor = level < 0.35f
+                ? Color.Lerp(SkyNight, SkyDawn, level / 0.35f)
+                : Color.Lerp(SkyDawn, SkyDay, (level - 0.35f) / 0.65f);
+
+        // 별은 밤에만. 태양이 30% 밝아지면 모두 사라진다.
+        float night = 1f - Mathf.Clamp01(level / 0.3f);
+        for (int i = 0; i < stars.Count; i++)
+        {
+            float twinkle = 0.75f + 0.25f * Mathf.Sin(Time.time * 2.3f + i * 1.7f);
+            stars[i].localScale = Vector3.one * (starSizes[i] * night * twinkle);
+        }
+    }
+
+    /// <summary>혹시라도 큐브 밖으로 빠져나간 물체는 안으로 되돌린다.</summary>
+    void ContainEscapees()
+    {
+        float limit = Half + 0.2f;
+        foreach (var person in people) if (person) Contain(person.transform, person.GetComponent<Rigidbody>(), limit);
+        foreach (var rock in rocks) if (rock) Contain(rock.transform, rock, limit);
+        foreach (var tree in trees) if (tree && !tree.Rooted) Contain(tree.transform, tree.GetComponent<Rigidbody>(), limit + 0.5f);
+    }
+
+    void Contain(Transform t, Rigidbody body, float limit)
+    {
+        Vector3 local = WorldRoot.InverseTransformPoint(t.position);
+        if (Mathf.Abs(local.x) < limit && Mathf.Abs(local.y) < limit && Mathf.Abs(local.z) < limit) return;
+        Vector3 safe = new Vector3(Mathf.Clamp(local.x, -2f, 2f), 0.5f, Mathf.Clamp(local.z, -2f, 2f));
+        t.position = WorldRoot.TransformPoint(safe);
+        if (body != null)
+        {
+            body.position = t.position;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+        }
+    }
+
+    void Report()
+    {
+        int fallen = 0;
+        foreach (var person in people) if (person && person.IsFallen) fallen++;
+        int uprooted = 0;
+        foreach (var tree in trees) if (tree && !tree.Rooted) uprooted++;
+        float chaos = people.Count == 0 ? 0f : (float)fallen / people.Count;
+        string json = string.Format(
+            CultureInfo.InvariantCulture,
+            "{{\"people\":{0},\"fallen\":{1},\"trees\":{2},\"uprooted\":{3},\"rocks\":{4},\"tilt\":{5:0.0},\"sun\":{6:0.000},\"chaos\":{7:0.00},\"zeroG\":{8},\"camera\":{9},\"quaking\":{10}}}",
+            people.Count, fallen, trees.Count, uprooted, rocks.Count, TiltAngle, SunLevel, chaos,
+            ZeroG ? "true" : "false", cameraMode, Quaking ? "true" : "false");
+        WebBridge.Report(json);
+    }
+
+    // =====================================================================
+    //  도우미
+    // =====================================================================
+
+    Vector3 RandomGroundPoint(float radius, List<Vector4> occupied = null)
+    {
+        float r = Half - 0.6f;
+        Vector3 candidate = Vector3.zero;
+        for (int attempt = 0; attempt < 40; attempt++)
+        {
+            candidate = new Vector3(Random.Range(-r, r), GroundTop, Random.Range(-r, r));
+            if (occupied == null) break;
+            bool free = true;
+            foreach (var o in occupied)
+            {
+                float minDistance = o.w + radius;
+                if ((new Vector2(o.x, o.z) - new Vector2(candidate.x, candidate.z)).sqrMagnitude < minDistance * minDistance) { free = false; break; }
+            }
+            if (free) break;
+        }
+        occupied?.Add(new Vector4(candidate.x, candidate.y, candidate.z, radius));
+        return candidate;
+    }
+
+    Material Mat(Color color)
+    {
+        if (materials.TryGetValue(color, out var material)) return material;
+        material = new Material(opaqueMaterial) { color = color };
+        materials[color] = material;
+        return material;
+    }
+
+    GameObject Part(PrimitiveType type, Transform parent, Vector3 localPosition, Vector3 scale, Color color)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPosition;
+        go.transform.localScale = scale;
+        go.GetComponent<MeshRenderer>().sharedMaterial = Mat(color);
+        return go;
+    }
+
+    GameObject MeshPart(string name, Transform parent, Mesh mesh, Vector3 localPosition, Vector3 scale, Color color)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPosition;
+        go.transform.localScale = scale;
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        go.AddComponent<MeshRenderer>().sharedMaterial = Mat(color);
+        return go;
+    }
+
+    GameObject Box(string name, Transform parent, Vector3 localPosition, Vector3 size, Color color, bool collide)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        if (!collide) Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPosition;
+        go.transform.localScale = size;
+        go.GetComponent<MeshRenderer>().sharedMaterial = Mat(color);
+        return go;
+    }
+
+    static Color Hex(string hex) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.magenta;
+}
