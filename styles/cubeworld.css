@@ -140,12 +140,12 @@
   -webkit-appearance: none;
 }
 .cube-world-sunslider:disabled { cursor: default; }
-/* 채워진 부분은 밤 → 노을 → 한낮 색으로 */
+/* 채워진 부분은 밤 → 노을 → 낮 색으로. 50%부터는 같은 낮 밝기라 같은 색 */
 .cube-world-sunslider::-webkit-slider-runnable-track {
   height: 10px;
   border-radius: var(--radius-pill);
   background:
-    linear-gradient(90deg, #3d3466 0%, #ef9a62 30%, #ffc97a 55%, #fff4dc 100%) 0 0 / var(--fill) 100% no-repeat,
+    linear-gradient(90deg, #3d3466 0%, #ef9a62 15%, #ffc97a 27%, #fff4dc 50%, #fff4dc 100%) 0 0 / var(--fill) 100% no-repeat,
     var(--color-bg-subtle);
 }
 .cube-world-sunslider::-moz-range-track {
@@ -156,7 +156,7 @@
 .cube-world-sunslider::-moz-range-progress {
   height: 10px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, #3d3466 0%, #ef9a62 30%, #ffc97a 55%, #fff4dc 100%);
+  background: linear-gradient(90deg, #3d3466 0%, #ef9a62 15%, #ffc97a 27%, #fff4dc 50%, #fff4dc 100%);
 }
 .cube-world-sunslider::-webkit-slider-thumb {
   width: 22px;
