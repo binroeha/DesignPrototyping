@@ -17,6 +17,15 @@ export type WorldState = {
   zeroG: boolean
   camera: number
   quaking: boolean
+  /** 문명 단계: 0 나무, 1 나무집, 2 중세, 3 아파트, 4 사이버펑크, 5 바벨탑, 6 우주 탈출 */
+  era: number
+  /** 지금 시대에 아직 서 있는 나무/건물 수 */
+  standing: number
+  total: number
+  /** 지금 시대 건물을 무너뜨리는 데 필요한 최소 기울기(도) */
+  minTilt: number
+  sunFallen: boolean
+  escaping: boolean
 }
 
 type UnityConfig = Record<string, unknown>

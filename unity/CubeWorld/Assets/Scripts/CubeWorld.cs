@@ -53,6 +53,18 @@ public class CubeWorld : MonoBehaviour
     public float SunLevel { get; private set; }
     public bool ZeroG { get; private set; }
     public bool Quaking => Time.time < quakeUntil;
+    public bool SunFallen { get; private set; }
+    public bool CeilingBroken { get; private set; }
+    public bool Escaping { get; private set; }
+    public Transform RootedRoot => rootedRoot;
+    public IReadOnlyList<Uprootable> Trees => trees;
+    Civilization civilization;
+    GameObject sunRope;
+    GameObject topGlass;
+    Collider topWall;
+    Vector3 sunHome;
+    readonly List<GameObject> shards = new();
+    readonly Dictionary<Color, Material> unlitMaterials = new();
 
     Transform rootedRoot;   // 땅에 박힌 나무 (세계와 함께 돈다)
     Transform sun;
@@ -85,6 +97,13 @@ public class CubeWorld : MonoBehaviour
     bool paused;
     bool manualSun;        // 센서 없이 웹 페이지의 바로 밝기를 정하는 중
     float manualSunLevel;
+    // 태양은 한 번 밝아지면 약 10초 유지하고, 더 밝아지지 않으면 천천히 꺼진다.
+    const float SunHoldSeconds = 10f;
+    const float SunFadeSeconds = 8f;
+    const float SunRiseStep = 0.04f;   // 이만큼 더 밝아져야 '밝아졌다'로 친다 (센서 흔들림 무시)
+    float sunHeld;
+    float sunHoldUntil;
+    float sunBaseline;
 
     static readonly Color[] PeopleColors =
     {
@@ -158,6 +177,7 @@ public class CubeWorld : MonoBehaviour
         rockPhysics = new PhysicsMaterial("Rock") { dynamicFriction = 0.7f, staticFriction = 0.8f, bounciness = 0.1f };
 
         BuildStaticWorld();
+        civilization = gameObject.AddComponent<Civilization>();
         Populate();
     }
 
@@ -188,6 +208,25 @@ public class CubeWorld : MonoBehaviour
         Body.MoveRotation(next);
         Body.MovePosition(Vector3.MoveTowards(Body.position, position, 0.4f));
         TiltAngle = Vector3.Angle(next * Vector3.up, Vector3.up);
+
+        if (Escaping) PushToSpace();
+    }
+
+    /// <summary>무중력 탈출: 모두 깨진 천장 쪽으로 천천히 떠오른다.</summary>
+    void PushToSpace()
+    {
+        Vector3 up = WorldUp;
+        foreach (var person in people)
+        {
+            if (!person) continue;
+            var body = person.GetComponent<Rigidbody>();
+            Vector3 toCenter = Vector3.ProjectOnPlane(WorldRoot.position - body.position, up);
+            // 천천히 떠올라야 빠져나가는 모습이 보인다.
+            body.AddForce(up * 0.3f + toCenter * 0.08f, ForceMode.Acceleration);
+            if (body.linearVelocity.magnitude > 1.1f) body.linearVelocity = body.linearVelocity.normalized * 1.1f;
+        }
+        foreach (var rock in rocks)
+            if (rock) rock.AddForce(up * 0.25f, ForceMode.Acceleration);
     }
 
     void Update()
@@ -198,11 +237,24 @@ public class CubeWorld : MonoBehaviour
         // 인조 태양: 기울기가 클수록 밝아진다.
         // 웹 페이지에서 바를 끌어 정한 값이 있으면 그 값을 쓴다.
         float x = Mathf.Clamp01((TiltAngle - SunMinTilt) / (SunMaxTilt - SunMinTilt));
-        float targetLevel = manualSun ? manualSunLevel : Mathf.Pow(x, SunGamma);
+        float raw = manualSun ? manualSunLevel : Mathf.Pow(x, SunGamma);
+        // 밝아지면 그 밝기를 10초 유지 → 그 사이 더 밝아지지 않으면 0까지 천천히 줄어든다.
+        if (raw < sunBaseline) sunBaseline = raw;
+        if (raw > sunBaseline + SunRiseStep && raw > sunHeld)
+        {
+            sunHeld = raw;
+            sunBaseline = raw;
+            sunHoldUntil = Time.time + SunHoldSeconds;
+        }
+        else if (Time.time > sunHoldUntil)
+        {
+            sunHeld = Mathf.MoveTowards(sunHeld, 0f, dt / SunFadeSeconds);
+        }
+        float targetLevel = SunFallen ? 0f : sunHeld;
         SunLevel = Mathf.Lerp(SunLevel, targetLevel, 1f - Mathf.Exp(-dt * 5f));
         ApplySun();
 
-        ContainEscapees();
+        if (!CeilingBroken) ContainEscapees();
 
         reportTimer -= dt;
         if (reportTimer <= 0f)
@@ -358,6 +410,7 @@ public class CubeWorld : MonoBehaviour
 
     [Preserve] public void ToggleZeroG()
     {
+        if (Escaping) return;   // 우주로 탈출하는 중에는 계속 무중력
         ZeroG = !ZeroG;
         Physics.gravity = ZeroG ? Vector3.zero : new Vector3(0f, -9.81f, 0f);
         if (!ZeroG) return;
@@ -388,6 +441,12 @@ public class CubeWorld : MonoBehaviour
         trees.Clear();
         rocks.Clear();
         followTarget = null;
+
+        civilization.ResetEra();
+        RestoreSunAndCeiling();
+        sunHeld = 0f;
+        sunBaseline = 0f;
+        sunHoldUntil = 0f;
 
         orbitYaw = 0f;
         orbitPitch = 0f;
@@ -448,19 +507,33 @@ public class CubeWorld : MonoBehaviour
                 var wall = new GameObject("Wall");
                 wall.transform.SetParent(WorldRoot, false);
                 wall.transform.localPosition = center;
-                wall.AddComponent<BoxCollider>().size = size;
+                var wallCollider = wall.AddComponent<BoxCollider>();
+                wallCollider.size = size;
+                if (axis == 1 && sign == 1) topWall = wallCollider;
             }
         }
 
-        // 유리
-        var glass = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        glass.name = "Glass";
-        Destroy(glass.GetComponent<Collider>());
-        glass.transform.SetParent(WorldRoot, false);
-        glass.transform.localScale = Vector3.one * (Size + 0.02f);
-        var glassRenderer = glass.GetComponent<MeshRenderer>();
-        glassRenderer.sharedMaterial = glassMaterial;
-        glassRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        // 유리: 여섯 면을 따로 만들어 천장만 깨질 수 있게 한다.
+        for (int axis = 0; axis < 3; axis++)
+        {
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                var pane = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                pane.name = "Glass";
+                Destroy(pane.GetComponent<Collider>());
+                pane.transform.SetParent(WorldRoot, false);
+                Vector3 center = Vector3.zero;
+                center[axis] = sign * (Half + 0.01f);
+                Vector3 size = Vector3.one * (Size + 0.02f);
+                size[axis] = 0.02f;
+                pane.transform.localPosition = center;
+                pane.transform.localScale = size;
+                var paneRenderer = pane.GetComponent<MeshRenderer>();
+                paneRenderer.sharedMaterial = glassMaterial;
+                paneRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                if (axis == 1 && sign == 1) topGlass = pane;
+            }
+        }
 
         // 모서리 프레임 12개
         Color frame = Hex("#f4f1ea");
@@ -487,7 +560,8 @@ public class CubeWorld : MonoBehaviour
         sun = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
         sun.name = "Sun";
         sun.SetParent(WorldRoot, false);
-        sun.localPosition = new Vector3(0f, Half - 0.75f, 0f);
+        sunHome = new Vector3(0f, Half - 0.75f, 0f);
+        sun.localPosition = sunHome;
         sun.localScale = Vector3.one * 0.8f;
         sunMat = new Material(sunMaterial);
         var sunRenderer = sun.GetComponent<MeshRenderer>();
@@ -496,6 +570,7 @@ public class CubeWorld : MonoBehaviour
         // 천장에 매다는 줄
         var rope = Box("SunRope", WorldRoot, new Vector3(0f, Half - 0.2f, 0f), new Vector3(0.05f, 0.4f, 0.05f), Hex("#99d1fa"), false);
         rope.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        sunRope = rope;
 
         var lightObject = new GameObject("SunLight");
         lightObject.transform.SetParent(sun, false);
@@ -730,6 +805,15 @@ public class CubeWorld : MonoBehaviour
         // 하늘은 밝기를 덜 줄여서 칙칙한 회색이 되지 않게 한다.
         if (mainCamera != null) mainCamera.backgroundColor = Ramp(SkyRamp, level) * Mathf.Lerp(0.86f, 1f, (bright - DayDimming) / (1f - DayDimming));
 
+        // 태양이 떨어지면 진짜로 불이 꺼진다: 주광·주변광을 거의 끄고 하늘은 우주처럼 깜깜하게.
+        if (SunFallen)
+        {
+            if (sunLight != null) sunLight.enabled = false;
+            if (keyLight != null) keyLight.intensity = 0.07f;
+            RenderSettings.ambientLight = new Color(0.07f, 0.08f, 0.13f);
+            if (mainCamera != null) mainCamera.backgroundColor = Hex("#05060f");
+        }
+
         // 별은 밤에만. 태양이 15% 밝아지면 모두 사라진다.
         float night = 1f - Mathf.Clamp01(level / 0.3f);
         for (int i = 0; i < stars.Count; i++)
@@ -750,6 +834,101 @@ public class CubeWorld : MonoBehaviour
             return Color.Lerp(colors[i - 1], colors[i], Mathf.SmoothStep(0f, 1f, k));
         }
         return colors[^1];
+    }
+
+    // =====================================================================
+    //  문명 단계에서 부르는 동작
+    // =====================================================================
+
+    /// <summary>뽑힌 나무를 치운다 (인간들이 집 짓는 재료로 쓴다).</summary>
+    public void ClearFallenTrees()
+    {
+        for (int i = trees.Count - 1; i >= 0; i--)
+        {
+            var tree = trees[i];
+            if (tree && tree.Rooted) continue;
+            if (tree) tree.gameObject.AddComponent<PopOut>().delay = i * 0.07f;
+            trees.RemoveAt(i);
+        }
+    }
+
+    /// <summary>바벨탑이 태양을 들이받아 태양이 떨어진다.</summary>
+    public void DropSun()
+    {
+        if (SunFallen) return;
+        SunFallen = true;
+        sunHeld = 0f;
+        sunRope.SetActive(false);
+        sun.SetParent(PropsRoot, true);
+        var body = sun.gameObject.AddComponent<Rigidbody>();
+        body.mass = 2f;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        Vector3 side = Vector3.ProjectOnPlane(Random.onUnitSphere, WorldUp).normalized;
+        body.AddForce(side * 1.6f, ForceMode.VelocityChange);
+        Report();
+    }
+
+    /// <summary>천장 유리가 깨져 하늘(우주)로 뚫린다.</summary>
+    public void BreakCeiling()
+    {
+        if (CeilingBroken) return;
+        CeilingBroken = true;
+        topGlass.SetActive(false);
+        topWall.enabled = false;
+        for (int i = 0; i < 18; i++)
+        {
+            var shard = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            shard.name = "Shard";
+            Destroy(shard.GetComponent<Collider>());
+            shard.transform.SetParent(PropsRoot, false);
+            Vector3 local = new Vector3(Random.Range(-Half, Half), Half, Random.Range(-Half, Half));
+            shard.transform.SetPositionAndRotation(WorldRoot.TransformPoint(local), Random.rotation);
+            shard.transform.localScale = new Vector3(Random.Range(0.5f, 1.4f), 0.03f, Random.Range(0.4f, 1.1f));
+            var shardRenderer = shard.GetComponent<MeshRenderer>();
+            shardRenderer.sharedMaterial = glassMaterial;
+            shardRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            var body = shard.AddComponent<Rigidbody>();
+            body.useGravity = false;
+            body.linearVelocity = WorldUp * Random.Range(2f, 4.5f) + Random.insideUnitSphere * 1.5f;
+            body.angularVelocity = Random.insideUnitSphere * 6f;
+            shards.Add(shard);
+        }
+        quakeUntil = Time.time + 0.8f;
+        Report();
+    }
+
+    /// <summary>무중력이 되어 모두 우주로 떠오른다.</summary>
+    public void BeginEscape()
+    {
+        Escaping = true;
+        ZeroG = true;
+        Physics.gravity = Vector3.zero;
+        foreach (var person in people) if (person) person.Nudge();
+        orbitZoom = Mathf.Max(orbitZoom, 1.5f);   // 멀리서 보이도록 카메라를 뒤로
+        cameraInputTime = -10f;
+        Report();
+    }
+
+    void RestoreSunAndCeiling()
+    {
+        foreach (var shard in shards) if (shard) Destroy(shard);
+        shards.Clear();
+        if (SunFallen)
+        {
+            var body = sun.GetComponent<Rigidbody>();
+            if (body) DestroyImmediate(body);
+            sun.SetParent(WorldRoot, false);
+            sun.localPosition = sunHome;
+            sun.localRotation = Quaternion.identity;
+            sunRope.SetActive(true);
+            sunLight.enabled = true;
+        }
+        topGlass.SetActive(true);
+        topWall.enabled = true;
+        SunFallen = false;
+        CeilingBroken = false;
+        Escaping = false;
     }
 
     /// <summary>혹시라도 큐브 밖으로 빠져나간 물체는 안으로 되돌린다.</summary>
@@ -775,18 +954,22 @@ public class CubeWorld : MonoBehaviour
         }
     }
 
-    void Report()
+    public void Report()
     {
         int fallen = 0;
         foreach (var person in people) if (person && person.IsFallen) fallen++;
         int uprooted = 0;
         foreach (var tree in trees) if (tree && !tree.Rooted) uprooted++;
         float chaos = people.Count == 0 ? 0f : (float)fallen / people.Count;
+        civilization.Count(out int standing, out int total);
         string json = string.Format(
             CultureInfo.InvariantCulture,
-            "{{\"people\":{0},\"fallen\":{1},\"trees\":{2},\"uprooted\":{3},\"rocks\":{4},\"tilt\":{5:0.0},\"sun\":{6:0.000},\"chaos\":{7:0.00},\"zeroG\":{8},\"camera\":{9},\"quaking\":{10}}}",
+            "{{\"people\":{0},\"fallen\":{1},\"trees\":{2},\"uprooted\":{3},\"rocks\":{4},\"tilt\":{5:0.0},\"sun\":{6:0.000},\"chaos\":{7:0.00},\"zeroG\":{8},\"camera\":{9},\"quaking\":{10},"
+            + "\"era\":{11},\"standing\":{12},\"total\":{13},\"minTilt\":{14:0},\"sunFallen\":{15},\"escaping\":{16}}}",
             people.Count, fallen, trees.Count, uprooted, rocks.Count, TiltAngle, SunLevel, chaos,
-            ZeroG ? "true" : "false", cameraMode, Quaking ? "true" : "false");
+            ZeroG ? "true" : "false", cameraMode, Quaking ? "true" : "false",
+            (int)civilization.Current, standing, total, civilization.CurrentMinTilt,
+            SunFallen ? "true" : "false", Escaping ? "true" : "false");
         WebBridge.Report(json);
     }
 
@@ -794,7 +977,7 @@ public class CubeWorld : MonoBehaviour
     //  도우미
     // =====================================================================
 
-    Vector3 RandomGroundPoint(float radius, List<Vector4> occupied = null)
+    public Vector3 RandomGroundPoint(float radius, List<Vector4> occupied = null)
     {
         float r = Half - 0.6f;
         Vector3 candidate = Vector3.zero;
@@ -814,7 +997,7 @@ public class CubeWorld : MonoBehaviour
         return candidate;
     }
 
-    Material Mat(Color color)
+    public Material Mat(Color color)
     {
         if (materials.TryGetValue(color, out var material)) return material;
         material = new Material(opaqueMaterial) { color = color };
@@ -822,7 +1005,7 @@ public class CubeWorld : MonoBehaviour
         return material;
     }
 
-    GameObject Part(PrimitiveType type, Transform parent, Vector3 localPosition, Vector3 scale, Color color)
+    public GameObject Part(PrimitiveType type, Transform parent, Vector3 localPosition, Vector3 scale, Color color)
     {
         var go = GameObject.CreatePrimitive(type);
         Destroy(go.GetComponent<Collider>());
@@ -833,7 +1016,7 @@ public class CubeWorld : MonoBehaviour
         return go;
     }
 
-    GameObject MeshPart(string name, Transform parent, Mesh mesh, Vector3 localPosition, Vector3 scale, Color color)
+    public GameObject MeshPart(string name, Transform parent, Mesh mesh, Vector3 localPosition, Vector3 scale, Color color)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -856,5 +1039,24 @@ public class CubeWorld : MonoBehaviour
         return go;
     }
 
-    static Color Hex(string hex) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.magenta;
+    /// <summary>빛을 받지 않고 스스로 빛나 보이는 재질 (네온, 티끌)</summary>
+    public Material Unlit(Color color)
+    {
+        if (unlitMaterials.TryGetValue(color, out var material)) return material;
+        material = new Material(sunMaterial) { color = color };
+        unlitMaterials[color] = material;
+        return material;
+    }
+
+    /// <summary>네온처럼 빛나는 상자 조각</summary>
+    public GameObject Neon(Transform parent, Vector3 localPosition, Vector3 scale, Color color)
+    {
+        var go = Part(PrimitiveType.Cube, parent, localPosition, scale, color);
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = Unlit(color);
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        return go;
+    }
+
+    public static Color Hex(string hex) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.magenta;
 }

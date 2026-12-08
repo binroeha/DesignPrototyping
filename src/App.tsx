@@ -216,6 +216,10 @@ export default function App() {
           onToggleConnect={handleConnect}
           sensorValue={readings.at(-1)?.value}
           onBack={backToDashboard}
+          onSunFall={() => {
+            // 상자 속 태양이 떨어지면 진짜 조명도 끈다.
+            if (power) void handlePowerChange(false)
+          }}
         />
       </main>
       <SiteFooter onNavigate={navigateTo} />

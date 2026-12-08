@@ -6,6 +6,9 @@ import { isDemoMode } from '../lib/supabase'
 import { loadCubeWorld, onCubeWorldProgress, type UnityInstance, type WorldState } from '../lib/cubeWorld'
 
 const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
+const ERA_NAMES = ['나무 시대', '나무집 시대', '중세 시대', '아파트 시대', '사이버펑크 시대', '바벨탑', '우주로 탈출']
+const ERA_THINGS = ['나무', '나무집', '중세 건물', '아파트', '미래 건물']
+const ERA_SUBJECTS = ['나무가', '나무집이', '중세 건물이', '아파트가', '미래 건물이']
 type Phase = 'idle' | 'loading' | 'ready' | 'error'
 
 export function CubeWorldSection({
@@ -13,12 +16,15 @@ export function CubeWorldSection({
   onToggleConnect,
   sensorValue,
   onBack,
+  onSunFall,
 }: {
   status: Status
   onToggleConnect: () => void
   /** 센서 기울기(도). 앞으로 +, 뒤로 - */
   sensorValue: number | undefined
   onBack: () => void
+  /** 바벨탑이 태양을 떨어뜨렸을 때 (진짜 조명 끄기) */
+  onSunFall: () => void
 }) {
   const sectionRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -33,6 +39,10 @@ export function CubeWorldSection({
   const [world, setWorld] = useState<WorldState | null>(null)
   /** 센서 없이 바로 정한 태양 밝기(0~100). null이면 아직 손대지 않음 */
   const [manualSun, setManualSun] = useState<number | null>(null)
+  const [sunDragging, setSunDragging] = useState(false)
+  /** 센서 없이 바로 정한 세계 기울기(도). null이면 아직 손대지 않음 */
+  const [manualTilt, setManualTilt] = useState<number | null>(null)
+  const sunFallenRef = useRef(false)
 
   const ready = phase === 'ready'
   const send = useCallback((method: string, value?: string | number) => {
@@ -91,8 +101,16 @@ export function CubeWorldSection({
   useEffect(() => {
     if (!ready) return
     if (sensorLive) send('SetTilt', sensorValue)
+    else if (manualTilt !== null) send('SetTilt', manualTilt)
     else send('ClearTilt')
-  }, [ready, sensorLive, sensorValue, send])
+  }, [ready, sensorLive, sensorValue, manualTilt, send])
+
+  // 태양이 떨어지는 순간 한 번만 알린다.
+  const sunFallen = world?.sunFallen ?? false
+  useEffect(() => {
+    if (sunFallen && !sunFallenRef.current) onSunFall()
+    sunFallenRef.current = sunFallen
+  }, [sunFallen, onSunFall])
 
   // 센서가 연결되면 센서가 태양을 정하고, 연결이 없으면 바로 직접 정할 수 있다.
   useEffect(() => {
@@ -102,6 +120,7 @@ export function CubeWorldSection({
   }, [ready, sensorLive, manualSun, send])
 
   const handleSunChange = (event: ChangeEvent<HTMLInputElement>) => setManualSun(Number(event.target.value))
+  const handleTiltChange = (event: ChangeEvent<HTMLInputElement>) => setManualTilt(Number(event.target.value))
 
   // 화면 밖에 있을 때는 세계를 멈춰 둔다.
   useEffect(() => {
@@ -145,7 +164,10 @@ export function CubeWorldSection({
 
   const reportedSun = Math.round((world?.sun ?? 0) * 100)
   const sunManual = !sensorLive && manualSun !== null
-  const sunPercent = sunManual ? manualSun : reportedSun
+  // 끄는 동안에는 손가락 위치를, 놓으면 실제 밝기(10초 뒤 천천히 줄어듦)를 보여 준다.
+  const sunPercent = sunManual && sunDragging ? manualSun : reportedSun
+  const era = world?.era ?? 0
+  const tiltPercent = manualTilt ?? 0
   const people = world?.people ?? 0
 
   return (
@@ -193,11 +215,10 @@ export function CubeWorldSection({
               <span className="chip">
                 넘어진 인간 {world.fallen}/{world.people}
               </span>
-              {world.uprooted > 0 && (
-                <span className="chip">
-                  뽑힌 나무 {world.uprooted}/{world.trees}
-                </span>
-              )}
+              <span className={`chip${era >= 5 ? ' is-on' : ''}`}>
+                {ERA_NAMES[era]}
+                {era < 5 && world.total > 0 && ` · 남은 ${ERA_THINGS[era]} ${world.standing}/${world.total}`}
+              </span>
               {world.quaking && <span className="chip is-on">지진 중</span>}
               {world.zeroG && <span className="chip is-on">무중력</span>}
             </div>
@@ -240,7 +261,11 @@ export function CubeWorldSection({
                 step={1}
                 value={sunPercent}
                 onChange={handleSunChange}
-                disabled={!ready || sensorLive}
+                onPointerDown={() => setSunDragging(true)}
+                onPointerUp={() => setSunDragging(false)}
+                onPointerCancel={() => setSunDragging(false)}
+                onBlur={() => setSunDragging(false)}
+                disabled={!ready || sensorLive || sunFallen}
                 style={{ '--fill': `${sunPercent}%` } as CSSProperties}
                 aria-label="인조 태양 밝기"
                 aria-valuetext={`${sunPercent}%`}
@@ -248,7 +273,57 @@ export function CubeWorldSection({
               <p className="t-caption card-meta">
                 {sensorLive
                   ? `센서 ${Math.round(sensorValue ?? 0)}° · 세계 기울기 ${Math.round(world?.tilt ?? 0)}°`
-                  : '센서가 없어도 바를 끌어서 밤부터 한낮까지 바꿔 볼 수 있어요'}
+                  : sunFallen
+                    ? '태양이 떨어졌어요. 세계를 리셋하면 다시 걸려요'
+                    : '밝아지면 10초 동안 유지되고, 더 밝아지지 않으면 천천히 꺼져요'}
+              </p>
+            </div>
+            {!sensorLive && (
+              <>
+                <div className="card-divider" />
+                <div className="cube-world-meter">
+                  <div className="cube-world-meter-head">
+                    <span className="t-label">세계 기울기</span>
+                    <span className="t-label cube-world-number">{Math.round(world?.tilt ?? 0)}°</span>
+                  </div>
+                  <input
+                    className="cube-world-sunslider cube-world-tiltslider"
+                    type="range"
+                    min={-75}
+                    max={75}
+                    step={1}
+                    value={tiltPercent}
+                    onChange={handleTiltChange}
+                    disabled={!ready}
+                    style={{ '--fill': `${((tiltPercent + 75) / 150) * 100}%` } as CSSProperties}
+                    aria-label="세계 기울기 (센서 대신)"
+                    aria-valuetext={`${tiltPercent}도`}
+                  />
+                  <p className="t-caption card-meta">센서 대신 상자를 기울여 볼 수 있어요. 빠르게 끌면 흔들려요</p>
+                </div>
+              </>
+            )}
+          </section>
+
+          <section className="card cube-world-card" aria-label="인류의 진화">
+            <div className="cube-world-meter">
+              <div className="cube-world-meter-head">
+                <span className="t-label">인류의 진화</span>
+                <span className="t-label cube-world-number">{ERA_NAMES[era]}</span>
+              </div>
+              <ol className="cube-world-eras" aria-label="시대 순서">
+                {ERA_NAMES.map((name, i) => (
+                  <li key={name} className={i < era ? 'is-done' : i === era ? 'is-now' : undefined} title={name} />
+                ))}
+              </ol>
+              <p className="t-caption card-meta">
+                {era === 0
+                  ? '나무가 모두 뽑히면 인간들이 나무집을 지어요'
+                  : era < 5
+                    ? `${world?.minTilt ?? 0}° 이상 기울여야 ${ERA_SUBJECTS[era]} 무너져요. 모두 무너지면 더 튼튼한 건물을 지어요`
+                    : era === 5
+                      ? '바벨탑이 태양에 닿으려 하고 있어요…'
+                      : '천장이 깨지고 인간들이 무중력 우주로 떠나요'}
               </p>
             </div>
           </section>

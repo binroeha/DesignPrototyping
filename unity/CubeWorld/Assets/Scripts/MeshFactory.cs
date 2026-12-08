@@ -33,6 +33,33 @@ public static class MeshFactory
         return cone;
     }
 
+    static Mesh prism;
+
+    /// <summary>박공지붕용 삼각기둥. 폭(x)·깊이(z) 1, 높이 1, 용마루는 z축 방향, 밑면 중심이 원점.</summary>
+    public static Mesh Prism()
+    {
+        if (prism != null) return prism;
+        Vector3 a = new(-0.5f, 0f, -0.5f), b = new(0.5f, 0f, -0.5f), c = new(0f, 1f, -0.5f);
+        Vector3 a2 = new(-0.5f, 0f, 0.5f), b2 = new(0.5f, 0f, 0.5f), c2 = new(0f, 1f, 0.5f);
+        Vector3[][] faces =
+        {
+            new[] { a, c, b }, new[] { a2, b2, c2 },        // 앞뒤 삼각형
+            new[] { a, a2, c2 }, new[] { a, c2, c },         // 왼쪽 경사면
+            new[] { b, c, c2 }, new[] { b, c2, b2 },         // 오른쪽 경사면
+            new[] { a, b, b2 }, new[] { a, b2, a2 },         // 밑면
+        };
+        var vertices = new List<Vector3>();
+        var triangles = new List<int>();
+        foreach (var f in faces)
+        {
+            int i = vertices.Count;
+            vertices.AddRange(f);
+            triangles.Add(i); triangles.Add(i + 1); triangles.Add(i + 2);
+        }
+        prism = Build("Prism", vertices, triangles);
+        return prism;
+    }
+
     /// <summary>정이십면체 꼭짓점을 무작위로 흔들어 만든 각진 바위. 반지름 약 0.5.</summary>
     public static Mesh Rock(int seed)
     {

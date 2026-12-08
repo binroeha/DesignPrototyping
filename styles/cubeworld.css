@@ -224,3 +224,13 @@
   .cube-world-panel { overflow-y: auto; }
   .cube-world-header .t-title { font-size: 32px; }
 }
+
+/* 세계 기울기: 가운데(0°)가 기준이라 채움 없이 손잡이만 */
+.cube-world-tiltslider::-webkit-slider-runnable-track { background: var(--color-bg-subtle); }
+.cube-world-tiltslider::-moz-range-progress { background: transparent; }
+
+/* 인류의 진화 단계 점 */
+.cube-world-eras { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cube-world-eras li { flex: 1; height: 8px; border-radius: var(--radius-pill); background: var(--color-bg-subtle); }
+.cube-world-eras li.is-done { background: var(--color-sun-deep); }
+.cube-world-eras li.is-now { background: var(--color-sun); box-shadow: 0 0 10px var(--color-sun-glow); }
