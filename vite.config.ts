@@ -1,6 +1,7 @@
 import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -13,6 +14,9 @@ export default defineConfig(({ mode }) => {
   const emitSourcemaps = mode === 'development'
 
   return {
+    define: {
+      __CUBEWORLD_VERSION__: JSON.stringify(cubeWorldBuildVersion()),
+    },
     base: process.env.GITHUB_ACTIONS === 'true'
       ? '/DesignPrototyping/'
       : process.env.FIGMA_PUBLIC_URL
@@ -53,6 +57,23 @@ react(),
     },
   }
 })
+
+/**
+ * Unity WebGL 빌드 파일 내용으로 만든 짧은 해시.
+ * 빌드가 바뀌면 파일 주소(?v=)도 바뀌어서 브라우저가 예전 빌드를 캐시에서 꺼내 쓰지 않는다.
+ */
+function cubeWorldBuildVersion(): string {
+  const dir = path.resolve(__dirname, 'public/cubeworld/Build')
+  const hash = crypto.createHash('sha1')
+  try {
+    for (const name of ['cubeworld.data', 'cubeworld.framework.js', 'cubeworld.wasm']) {
+      hash.update(fs.readFileSync(path.join(dir, name)))
+    }
+  } catch {
+    return 'dev'
+  }
+  return hash.digest('hex').slice(0, 10)
+}
 
 type FigmaSiteConfiguration = {
   title?: string

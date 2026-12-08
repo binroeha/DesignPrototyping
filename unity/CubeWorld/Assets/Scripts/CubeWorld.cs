@@ -83,6 +83,8 @@ public class CubeWorld : MonoBehaviour
     Person followTarget;
     float reportTimer;
     bool paused;
+    bool manualSun;        // 센서 없이 웹 페이지의 바로 밝기를 정하는 중
+    float manualSunLevel;
 
     static readonly Color[] PeopleColors =
     {
@@ -93,15 +95,34 @@ public class CubeWorld : MonoBehaviour
     static readonly Color[] RockColors = { Hex("#b9bcc4"), Hex("#a7a9b3"), Hex("#cfcfd6") };
     static readonly Color[] LeafColors = { Hex("#7fc77a"), Hex("#9bd57f"), Hex("#6dbb86") };
 
-    // 하늘: 기울기 0°(밤) → 새벽 → 낮
-    static readonly Color SkyNight = Hex("#0f1630");
-    static readonly Color SkyDawn = Hex("#f4b8a0");
-    static readonly Color SkyDay = Hex("#fff3d6");
-    static readonly Color SunOff = Hex("#5b4a3c");   // 꺼진 전구처럼
-    static readonly Color SunDim = Hex("#ffb547");
-    static readonly Color SunBright = Hex("#fff8dc");
-    static readonly Color MoonLight = new Color(0.55f, 0.65f, 1f);
-    static readonly Color DayLight = new Color(1f, 0.97f, 0.92f);
+    // 태양 밝기(0~1)에 따른 색 단계: 밤 → 푸른 박명 → 일출·일몰(노을) → 황금빛 → 맑은 한낮
+    static readonly float[] SunStops = { 0f, 0.12f, 0.26f, 0.44f, 0.68f, 1f };
+    static readonly Color[] SkyRamp =
+    {
+        Hex("#0f1630"), Hex("#3d3466"), Hex("#ef9a62"), Hex("#ffc97a"), Hex("#f3ead6"), Hex("#b8daf6"),
+    };
+    // 큐브를 비추는 주광: 달빛(푸름) → 노을(주황) → 한낮의 흰 햇빛
+    static readonly Color[] KeyLightRamp =
+    {
+        new Color(0.55f, 0.65f, 1f), new Color(0.78f, 0.62f, 0.80f), new Color(1f, 0.62f, 0.36f),
+        new Color(1f, 0.80f, 0.54f), new Color(1f, 0.93f, 0.82f), new Color(1f, 0.99f, 0.97f),
+    };
+    // 그림자 쪽을 채우는 주변광: 밤엔 남색, 노을엔 따뜻하게, 낮엔 하늘빛이 도는 밝은 색
+    static readonly Color[] AmbientRamp =
+    {
+        new Color(0.13f, 0.15f, 0.27f), new Color(0.24f, 0.20f, 0.33f), new Color(0.54f, 0.39f, 0.32f),
+        new Color(0.60f, 0.48f, 0.37f), new Color(0.56f, 0.54f, 0.50f), new Color(0.46f, 0.50f, 0.56f),
+    };
+    // 태양 구: 꺼진 전구 → 붉은 주황 → 노랑 → 흰빛
+    static readonly Color[] SunBallRamp =
+    {
+        Hex("#5b4a3c"), Hex("#ff7a3a"), Hex("#ff9f45"), Hex("#ffc760"), Hex("#fff0c8"), Hex("#fffdf6"),
+    };
+    static readonly Color[] SunGlowRamp =
+    {
+        new Color(1f, 0.55f, 0.25f), new Color(1f, 0.55f, 0.25f), new Color(1f, 0.62f, 0.28f),
+        new Color(1f, 0.78f, 0.42f), new Color(1f, 0.92f, 0.72f), new Color(1f, 0.98f, 0.92f),
+    };
 
     Transform starsRoot;
     readonly List<Transform> stars = new();
@@ -175,8 +196,9 @@ public class CubeWorld : MonoBehaviour
         float dt = Time.deltaTime;
 
         // 인조 태양: 기울기가 클수록 밝아진다.
+        // 웹 페이지에서 바를 끌어 정한 값이 있으면 그 값을 쓴다.
         float x = Mathf.Clamp01((TiltAngle - SunMinTilt) / (SunMaxTilt - SunMinTilt));
-        float targetLevel = Mathf.Pow(x, SunGamma);
+        float targetLevel = manualSun ? manualSunLevel : Mathf.Pow(x, SunGamma);
         SunLevel = Mathf.Lerp(SunLevel, targetLevel, 1f - Mathf.Exp(-dt * 5f));
         ApplySun();
 
@@ -267,6 +289,16 @@ public class CubeWorld : MonoBehaviour
 
     /// <summary>센서 연결이 끊기면 원래 자세로 돌아간다.</summary>
     [Preserve] public void ClearTilt() => sensorActive = false;
+
+    /// <summary>센서 없이 태양 밝기를 직접 정한다 (0~1). 세계는 기울이지 않는다.</summary>
+    [Preserve] public void SetSunLevel(float level)
+    {
+        manualSun = true;
+        manualSunLevel = Mathf.Clamp01(level);
+    }
+
+    /// <summary>수동 밝기를 끄고 다시 기울기(센서)로 밝기를 정한다.</summary>
+    [Preserve] public void ClearSunLevel() => manualSun = false;
 
     /// <summary>"dx,dy" 화면 픽셀 이동량. 끌면 카메라가 큐브 주위를 돈다 (세계는 그대로).</summary>
     [Preserve] public void Drag(string delta)
@@ -662,29 +694,32 @@ public class CubeWorld : MonoBehaviour
         // 처음 조금만 기울여도 태양에 불이 들어오는 것이 보이도록 빠르게 올라가는 곡선
         float glowUp = Mathf.Sqrt(level);
 
-        if (sunMat != null)
-            sunMat.color = level < 0.25f
-                ? Color.Lerp(SunOff, SunDim, glowUp / 0.5f)
-                : Color.Lerp(SunDim, SunBright, (level - 0.25f) / 0.75f);
-        // 낮에 화면이 하얗게 날아가지 않도록 최대 밝기는 조금 눌러 둔다.
-        if (sunLight != null) sunLight.intensity = level * 2.3f;
+        // 태양 구는 조금만 켜도 불이 들어온 게 보이도록 빠르게 올라가는 곡선을 쓴다.
+        Color sunColor = Ramp(SunBallRamp, glowUp);
+        if (sunMat != null) sunMat.color = sunColor;
+        if (sunLight != null)
+        {
+            // 낮에 화면이 하얗게 날아가지 않도록 최대 밝기는 조금 눌러 둔다.
+            sunLight.intensity = level * 1.3f;
+            sunLight.color = Color.Lerp(sunColor, Color.white, 0.25f);
+        }
         if (glow != null)
         {
             glow.localScale = Vector3.one * (1.5f + level * 3.8f);
-            glowMat.SetColor("_TintColor", new Color(1f, 0.78f, 0.35f, glowUp * 0.42f));
+            Color glowColor = Ramp(SunGlowRamp, level);
+            glowColor.a = glowUp * 0.42f;
+            glowMat.SetColor("_TintColor", glowColor);
         }
         if (keyLight != null)
         {
-            keyLight.intensity = Mathf.Lerp(0.18f, 0.85f, level);
-            keyLight.color = Color.Lerp(MoonLight, DayLight, level);
-            keyLight.shadowStrength = Mathf.Lerp(0.25f, 0.55f, level);
+            // 한낮에는 또렷한 흰 햇빛과 진한 그림자, 노을 무렵에는 낮고 따뜻한 빛
+            keyLight.intensity = Mathf.Lerp(0.18f, 0.95f, Mathf.Pow(level, 0.8f));
+            keyLight.color = Ramp(KeyLightRamp, level);
+            keyLight.shadowStrength = Mathf.Lerp(0.25f, 0.7f, level);
         }
-        RenderSettings.ambientLight = Color.Lerp(new Color(0.13f, 0.15f, 0.27f), new Color(0.66f, 0.63f, 0.58f), level);
+        RenderSettings.ambientLight = Ramp(AmbientRamp, level);
 
-        if (mainCamera != null)
-            mainCamera.backgroundColor = level < 0.35f
-                ? Color.Lerp(SkyNight, SkyDawn, level / 0.35f)
-                : Color.Lerp(SkyDawn, SkyDay, (level - 0.35f) / 0.65f);
+        if (mainCamera != null) mainCamera.backgroundColor = Ramp(SkyRamp, level);
 
         // 별은 밤에만. 태양이 30% 밝아지면 모두 사라진다.
         float night = 1f - Mathf.Clamp01(level / 0.3f);
@@ -693,6 +728,19 @@ public class CubeWorld : MonoBehaviour
             float twinkle = 0.75f + 0.25f * Mathf.Sin(Time.time * 2.3f + i * 1.7f);
             stars[i].localScale = Vector3.one * (starSizes[i] * night * twinkle);
         }
+    }
+
+    /// <summary>SunStops 위치마다 정한 색 사이를 부드럽게 잇는다.</summary>
+    static Color Ramp(Color[] colors, float t)
+    {
+        t = Mathf.Clamp01(t);
+        for (int i = 1; i < SunStops.Length; i++)
+        {
+            if (t > SunStops[i]) continue;
+            float k = Mathf.InverseLerp(SunStops[i - 1], SunStops[i], t);
+            return Color.Lerp(colors[i - 1], colors[i], Mathf.SmoothStep(0f, 1f, k));
+        }
+        return colors[^1];
     }
 
     /// <summary>혹시라도 큐브 밖으로 빠져나간 물체는 안으로 되돌린다.</summary>

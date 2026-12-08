@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type PointerEvent } from 'react'
 import '../../styles/cubeworld.css'
 import { ConnectionControl } from './ConnectionControl'
 import type { Status } from '../lib/device'
@@ -31,6 +31,8 @@ export function CubeWorldSection({
   const [progress, setProgress] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const [world, setWorld] = useState<WorldState | null>(null)
+  /** 센서 없이 바로 정한 태양 밝기(0~100). null이면 아직 손대지 않음 */
+  const [manualSun, setManualSun] = useState<number | null>(null)
 
   const ready = phase === 'ready'
   const send = useCallback((method: string, value?: string | number) => {
@@ -92,6 +94,15 @@ export function CubeWorldSection({
     else send('ClearTilt')
   }, [ready, sensorLive, sensorValue, send])
 
+  // 센서가 연결되면 센서가 태양을 정하고, 연결이 없으면 바로 직접 정할 수 있다.
+  useEffect(() => {
+    if (!ready) return
+    if (sensorLive || manualSun === null) send('ClearSunLevel')
+    else send('SetSunLevel', manualSun / 100)
+  }, [ready, sensorLive, manualSun, send])
+
+  const handleSunChange = (event: ChangeEvent<HTMLInputElement>) => setManualSun(Number(event.target.value))
+
   // 화면 밖에 있을 때는 세계를 멈춰 둔다.
   useEffect(() => {
     if (ready) send('SetPaused', visible ? 0 : 1)
@@ -132,7 +143,9 @@ export function CubeWorldSection({
     send('EndDrag')
   }
 
-  const sunPercent = Math.round((world?.sun ?? 0) * 100)
+  const reportedSun = Math.round((world?.sun ?? 0) * 100)
+  const sunManual = !sensorLive && manualSun !== null
+  const sunPercent = sunManual ? manualSun : reportedSun
   const people = world?.people ?? 0
 
   return (
@@ -219,12 +232,23 @@ export function CubeWorldSection({
                   {sunPercent}%{sunPercent < 3 && ' · 밤'}
                 </span>
               </div>
-              <div className="cube-world-sunbar" aria-hidden="true">
-                <span style={{ width: `${sunPercent}%` }} />
-              </div>
+              <input
+                className="cube-world-sunslider"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={sunPercent}
+                onChange={handleSunChange}
+                disabled={!ready || sensorLive}
+                style={{ '--fill': `${sunPercent}%` } as CSSProperties}
+                aria-label="인조 태양 밝기"
+                aria-valuetext={`${sunPercent}%`}
+              />
               <p className="t-caption card-meta">
-                세계 기울기 {Math.round(world?.tilt ?? 0)}°
-                {sensorLive && ` · 센서 ${Math.round(sensorValue ?? 0)}°`}
+                {sensorLive
+                  ? `센서 ${Math.round(sensorValue ?? 0)}° · 세계 기울기 ${Math.round(world?.tilt ?? 0)}°`
+                  : '센서가 없어도 바를 끌어서 밤부터 한낮까지 바꿔 볼 수 있어요'}
               </p>
             </div>
           </section>
