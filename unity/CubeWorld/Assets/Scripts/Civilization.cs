@@ -10,13 +10,14 @@ using UnityEngine;
 /// 사이버펑크 빌딩마저 무너지면 바벨탑을 쌓고, 모든 인간이 탑에 들어가면 태양을 떨어뜨린다.
 /// 그 뒤 세상을 붙잡던 틀이 전부 터져 나가고 모두 무중력 우주로 탈출한다.
 /// 괄호 안 각도는 그 시대 건물을 무너뜨리는 데 필요한 최소 기울기.
+/// 시대마다 처음 나무 수만큼 건물을 짓고, 건물 사이에 길을 낸다 (흙길 → 돌길 → 아스팔트).
+/// 나중에 심은 나무가 뽑히면 인간이 치우고 그 자리에 지금 시대의 건물을 하나 더 짓는다.
 /// </summary>
 public class Civilization : MonoBehaviour
 {
     public enum Era { Trees = 0, Wood = 1, Medieval = 2, Apartment = 3, Cyber = 4, Babel = 5, Escape = 6 }
 
     static readonly float[] MinTilt = { 0f, 15f, 30f, 45f, 60f };
-    static readonly int[] Counts = { 0, 6, 5, 4, 3 };
     static readonly float[] Footprint = { 0f, 0.65f, 0.85f, 0.75f, 0.8f };
 
     public Era Current { get; private set; } = Era.Trees;
@@ -25,11 +26,14 @@ public class Civilization : MonoBehaviour
     readonly List<Uprootable> buildings = new();
     readonly List<GameObject> babelParts = new();
     readonly List<Person> entered = new();
+    readonly List<GameObject> roads = new();
+    readonly List<Vector3> roadNodes = new();   // 길이 지나는 건물 앞 지점 (RootedRoot 기준)
     CubeWorld world;
     float doneTime;
     bool advancing;
     int collected;          // 이번 시대에 인간이 치운 잔해 수
-    bool towerOpen;         // 바벨탑 문이 열려 인간들이 들어가는 중
+    bool towerOpen;         // 바벨탑을 짓기 시작함: 인간들이 탑 앞으로 모여든다
+    bool doorReady;         // 1층이 다 지어져 문으로 들어갈 수 있음
     Transform babelRoot;
     Vector3 doorLocal;
     float towerTopLocal;
@@ -42,6 +46,17 @@ public class Civilization : MonoBehaviour
     void Awake() => world = GetComponent<CubeWorld>();
 
     IReadOnlyList<Uprootable> Items => Current == Era.Trees ? world.Trees : buildings;
+    bool BuildingEra => Current >= Era.Wood && Current <= Era.Cyber;
+
+    /// <summary>인간이 치워야 할 쓰러진 것들: 이 시대의 건물 + (건물 시대에) 나중에 심었다가 뽑힌 나무</summary>
+    IEnumerable<Uprootable> Debris()
+    {
+        foreach (var item in Items)
+            if (item && !item.Rooted) yield return item;
+        if (!BuildingEra) yield break;
+        foreach (var tree in world.Trees)
+            if (tree && !tree.Rooted) yield return tree;
+    }
 
     /// <summary>지금 시대에 서 있는 것 / 전체 / 아직 안 치운 잔해 (나무 시대에는 나무)</summary>
     public void Count(out int standing, out int total, out int debris)
@@ -57,6 +72,9 @@ public class Civilization : MonoBehaviour
             if (item.Rooted) standing++;
             else debris++;
         }
+        if (BuildingEra)
+            foreach (var tree in world.Trees)
+                if (tree && !tree.Rooted) debris++;
     }
 
     void Update()
@@ -67,8 +85,8 @@ public class Civilization : MonoBehaviour
 
         // 인간이 한 명도 없으면 잔해를 치울 수 없으니 저절로 치운다.
         if (debris > 0 && ActivePeople() == 0)
-            foreach (var item in new List<Uprootable>(Items))
-                if (item && !item.Rooted) Collect(item);
+            foreach (var item in new List<Uprootable>(Debris()))
+                Collect(item);
 
         if (total == 0 || standing > 0 || debris > 0)
         {
@@ -86,6 +104,11 @@ public class Civilization : MonoBehaviour
         doneTime = 0f;
         buildings.Clear();
         collected = 0;
+        // 지난 시대의 길은 걷어낸다.
+        foreach (var road in roads)
+            if (road) road.AddComponent<PopOut>().delay = Random.Range(0f, 0.25f);
+        roads.Clear();
+        roadNodes.Clear();
 
         Current++;
         // 세상이 15% 커진다 (물체 크기는 그대로). 다 커질 때까지 기다렸다가 짓는다.
@@ -112,19 +135,20 @@ public class Civilization : MonoBehaviour
     // =====================================================================
 
     /// <summary>걷고 있는 인간이 지금 가야 할 곳. 없으면 false (그냥 산책).</summary>
-    public bool TryGetGoal(Vector3 from, out Vector3 goal)
+    public bool TryGetGoal(Person person, Vector3 from, out Vector3 goal)
     {
         goal = default;
         if (towerOpen && babelRoot != null)
         {
-            goal = babelRoot.TransformPoint(WaypointToDoor(babelRoot.InverseTransformPoint(from)));
+            // 짓는 동안에는 문 앞에 모여 기다리고, 1층이 다 지어지면 문으로 들어간다.
+            Vector3 spot = doorReady ? doorLocal : GatherSpot(person);
+            goal = babelRoot.TransformPoint(Waypoint(babelRoot.InverseTransformPoint(from), spot));
             return true;
         }
         if (Current >= Era.Babel || advancing) return false;
         float best = float.MaxValue;
-        foreach (var item in Items)
+        foreach (var item in Debris())
         {
-            if (!item || item.Rooted) continue;
             Vector3 p = ClosestPoint(item, from);
             float d = (p - from).sqrMagnitude;
             if (d < best)
@@ -142,6 +166,7 @@ public class Civilization : MonoBehaviour
         Vector3 up = world.WorldUp;
         if (towerOpen && babelRoot != null)
         {
+            if (!doorReady) return false;
             Vector3 door = babelRoot.TransformPoint(doorLocal);
             if (Vector3.ProjectOnPlane(door - from, up).magnitude < DoorReach)
             {
@@ -153,9 +178,8 @@ public class Civilization : MonoBehaviour
             return false;
         }
         if (Current >= Era.Babel || advancing) return false;
-        foreach (var item in Items)
+        foreach (var item in Debris())
         {
-            if (!item || item.Rooted) continue;
             if (Vector3.ProjectOnPlane(ClosestPoint(item, from) - from, up).magnitude < TouchReach)
             {
                 Collect(item);
@@ -165,17 +189,29 @@ public class Civilization : MonoBehaviour
         return false;
     }
 
+    /// <summary>탑 앞(문 쪽)에 반원으로 모여 설 자리. 인간마다 자리가 정해져 있다.</summary>
+    Vector3 GatherSpot(Person person)
+    {
+        int id = 0;
+        for (int i = 0; i < world.People.Count; i++) if (world.People[i] == person) id = i + 1;
+        float u = (id * 0.618034f) % 1f;
+        float v = (id * 0.414214f) % 1f;
+        float angle = (-90f + (u - 0.5f) * 120f) * Mathf.Deg2Rad;
+        float ring = towerRadius + 0.8f + v * 0.7f;
+        return new Vector3(Mathf.Cos(angle) * ring, doorLocal.y, Mathf.Sin(angle) * ring);
+    }
+
     /// <summary>
-    /// 탑 뒤쪽에 있는 인간은 곧장 가면 벽에 막히므로, 탑을 빙 돌아 문 쪽으로 가는 중간 지점을 준다.
+    /// 탑 뒤쪽에 있는 인간은 곧장 가면 벽에 막히므로, 탑을 빙 돌아 목표 쪽으로 가는 중간 지점을 준다.
     /// (탑 기준 좌표, 문은 -Z 방향)
     /// </summary>
-    Vector3 WaypointToDoor(Vector3 local)
+    Vector3 Waypoint(Vector3 local, Vector3 spot)
     {
         Vector2 flat = new Vector2(local.x, local.z);
-        float doorAngle = -90f;
+        float spotAngle = Mathf.Atan2(spot.z, spot.x) * Mathf.Rad2Deg;
         float myAngle = Mathf.Atan2(flat.y, flat.x) * Mathf.Rad2Deg;
-        float diff = Mathf.DeltaAngle(myAngle, doorAngle);
-        if (Mathf.Abs(diff) < 35f || flat.magnitude < 0.1f) return doorLocal;
+        float diff = Mathf.DeltaAngle(myAngle, spotAngle);
+        if (Mathf.Abs(diff) < 35f || flat.magnitude < 0.1f) return spot;
         // 문 쪽으로 50°씩 돌아가며 탑에서 조금 떨어진 원 위를 걷는다.
         float next = (myAngle + Mathf.Sign(diff) * Mathf.Min(50f, Mathf.Abs(diff))) * Mathf.Deg2Rad;
         float ring = towerRadius + 0.7f;
@@ -203,19 +239,56 @@ public class Civilization : MonoBehaviour
     /// <summary>인간이 손댄 잔해: 다음 건물 재료로 가져간다 (작아지며 사라짐).</summary>
     void Collect(Uprootable item)
     {
-        if (Current == Era.Trees) world.RemoveTree(item);
+        bool isTree = item.minTilt <= 0f;
+        if (isTree) world.RemoveTree(item);
         else buildings.Remove(item);
         foreach (var c in item.GetComponents<Collider>()) c.enabled = false;
         item.gameObject.AddComponent<PopOut>();
-        collected++;
+        if (isTree && BuildingEra)
+        {
+            // 나중에 심은 나무를 치웠다 → 그 나무로 지금 시대의 건물을 하나 더 짓고 길을 잇는다.
+            var building = BuildOne(Current, 0.5f, Occupied());
+            Vector3 node = FrontOf(building.transform);
+            if (roadNodes.Count > 0)
+            {
+                Vector3 nearest = roadNodes[0];
+                foreach (var n in roadNodes)
+                    if ((n - node).sqrMagnitude < (nearest - node).sqrMagnitude) nearest = n;
+                RoadSegment(Current, nearest, node, 1.6f);
+            }
+            RoadJoint(Current, node, 1.6f);
+            roadNodes.Add(node);
+        }
+        else collected++;
         world.Report();
+    }
+
+    /// <summary>지금 땅에 서 있는 나무·건물 자리 (새 건물이 겹치지 않게)</summary>
+    List<Vector4> Occupied()
+    {
+        var occupied = new List<Vector4>();
+        foreach (Transform child in world.RootedRoot)
+            if (child.GetComponent<Uprootable>())
+                occupied.Add(new Vector4(child.localPosition.x, 0f, child.localPosition.z, 0.6f));
+        return occupied;
     }
 
     void BuildEra(Era era)
     {
+        var occupied = Occupied();
+        float last = 0f;
+        for (int i = 0; i < CubeWorld.InitialTrees; i++)
+        {
+            float delay = i * 0.3f + Random.Range(0f, 0.15f);
+            BuildOne(era, delay, occupied);
+            last = Mathf.Max(last, delay);
+        }
+        BuildRoads(era, last + 1.1f);
+    }
+
+    Uprootable BuildOne(Era era, float delay, List<Vector4> occupied)
+    {
         int index = (int)era;
-        var occupied = new List<Vector4>();
-        for (int i = 0; i < Counts[index]; i++)
         {
             Vector3 local = world.RandomGroundPoint(Footprint[index], occupied);
             local.y = CubeWorld.GroundTop;
@@ -235,8 +308,154 @@ public class Civilization : MonoBehaviour
             uprootable.mass = 3f + index * 2f;
             buildings.Add(uprootable);
 
-            go.AddComponent<PopIn>().delay = i * 0.3f + Random.Range(0f, 0.15f);
+            go.AddComponent<PopIn>().delay = delay;
+            return uprootable;
         }
+    }
+
+    // =====================================================================
+    //  길: 나무집 시대 흙길, 중세 돌길, 현대·사이버펑크 아스팔트
+    // =====================================================================
+
+    static Vector3 FrontOf(Transform building)
+    {
+        Vector3 p = building.localPosition + building.localRotation * new Vector3(0f, 0f, -0.75f);
+        p.y = CubeWorld.GroundTop;
+        return p;
+    }
+
+    /// <summary>건물 앞 지점들을 가장 짧게 잇는 길(최소 신장 트리)을 깐다.</summary>
+    void BuildRoads(Era era, float delay)
+    {
+        foreach (var b in buildings)
+            if (b && b.Rooted) roadNodes.Add(FrontOf(b.transform));
+        int n = roadNodes.Count;
+        if (n == 0) return;
+        var linked = new bool[n];
+        linked[0] = true;
+        RoadJoint(era, roadNodes[0], delay);
+        for (int k = 1; k < n; k++)
+        {
+            int from = -1, to = -1;
+            float best = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                if (!linked[i]) continue;
+                for (int j = 0; j < n; j++)
+                {
+                    if (linked[j]) continue;
+                    float d = (roadNodes[i] - roadNodes[j]).sqrMagnitude;
+                    if (d < best) { best = d; from = i; to = j; }
+                }
+            }
+            linked[to] = true;
+            float t = delay + k * 0.18f;
+            RoadSegment(era, roadNodes[from], roadNodes[to], t);
+            RoadJoint(era, roadNodes[to], t + 0.12f);
+        }
+    }
+
+    GameObject RoadPart(PrimitiveType type, Transform parent, Vector3 position, Vector3 scale, Color color, bool neon = false)
+    {
+        var go = neon ? world.Neon(parent, position, scale, color) : world.Part(type, parent, position, scale, color);
+        go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return go;
+    }
+
+    static float RoadWidth(Era era) => era switch { Era.Wood => 0.42f, Era.Medieval => 0.5f, _ => 0.62f };
+    static Color RoadColor(Era era) => era switch
+    {
+        Era.Wood => CubeWorld.Hex("#a7804f"),
+        Era.Medieval => CubeWorld.Hex("#8c867b"),
+        _ => CubeWorld.Hex("#35373d"),
+    };
+
+    Transform NewRoad(string name, Vector3 position, Quaternion rotation)
+    {
+        var road = new GameObject(name).transform;
+        road.SetParent(world.RootedRoot, false);
+        road.localPosition = position;
+        road.localRotation = rotation;
+        roads.Add(road.gameObject);
+        return road;
+    }
+
+    static void Unfold(Transform road, float delay)
+    {
+        var pop = road.gameObject.AddComponent<PopIn>();
+        pop.quiet = true;
+        pop.speckTime = 0f;
+        pop.growTime = 0.35f;
+        pop.delay = delay;
+    }
+
+    /// <summary>길이 꺾이는 곳: 둥글게 메워 이음매를 감춘다.</summary>
+    void RoadJoint(Era era, Vector3 at, float delay)
+    {
+        float w = RoadWidth(era);
+        var road = NewRoad("RoadJoint", at, Quaternion.identity);
+        RoadPart(PrimitiveType.Cylinder, road, new Vector3(0f, 0.006f, 0f), new Vector3(w, 0.005f, w), RoadColor(era));
+        Unfold(road, delay);
+    }
+
+    void RoadSegment(Era era, Vector3 a, Vector3 b, float delay)
+    {
+        Vector3 d = b - a;
+        d.y = 0f;
+        float len = d.magnitude;
+        if (len < 0.05f) return;
+        float w = RoadWidth(era);
+        Vector3 mid = (a + b) / 2f;
+        mid.y = CubeWorld.GroundTop;
+        var road = NewRoad("Road", mid, Quaternion.LookRotation(d / len));
+        RoadPart(PrimitiveType.Cube, road, new Vector3(0f, 0.006f, 0f), new Vector3(w, 0.01f, len), RoadColor(era));
+        const float mark = 0.014f;
+
+        switch (era)
+        {
+            case Era.Wood:
+                // 흙길: 수레바퀴 자국 두 줄과 군데군데 자갈
+                foreach (float x in new[] { -0.1f, 0.1f })
+                    RoadPart(PrimitiveType.Cube, road, new Vector3(x, mark, 0f), new Vector3(0.045f, 0.006f, len), CubeWorld.Hex("#8a6740"));
+                for (float z = -len / 2f + 0.15f; z < len / 2f; z += Random.Range(0.25f, 0.5f))
+                    RoadPart(PrimitiveType.Sphere, road, new Vector3(Random.Range(-w * 0.4f, w * 0.4f), 0.01f, z), new Vector3(0.05f, 0.02f, 0.05f), CubeWorld.Hex("#c9b08a"));
+                break;
+
+            case Era.Medieval:
+            {
+                // 돌길: 줄마다 엇갈려 깐 네모난 돌 + 양쪽 연석
+                Color[] stones = { CubeWorld.Hex("#b9b2a5"), CubeWorld.Hex("#a59e91"), CubeWorld.Hex("#cbc4b6") };
+                const float step = 0.14f;
+                int row = 0;
+                for (float z = -len / 2f + step / 2f; z < len / 2f; z += step, row++)
+                {
+                    float offset = row % 2 == 0 ? 0f : 0.07f;
+                    for (int c = -1; c <= 1; c++)
+                    {
+                        float x = c * 0.14f + offset;
+                        if (Mathf.Abs(x) > w / 2f - 0.07f) continue;
+                        RoadPart(PrimitiveType.Cube, road, new Vector3(x, mark, z), new Vector3(0.12f, 0.012f, 0.115f), stones[Random.Range(0, stones.Length)]);
+                    }
+                }
+                foreach (float x in new[] { -w / 2f, w / 2f })
+                    RoadPart(PrimitiveType.Cube, road, new Vector3(x, 0.018f, 0f), new Vector3(0.05f, 0.03f, len), CubeWorld.Hex("#6e695f"));
+                break;
+            }
+
+            default:
+            {
+                // 아스팔트: 양쪽 흰 선과 가운데 노란 점선 (사이버펑크는 네온)
+                bool cyber = era == Era.Cyber;
+                Color edge = cyber ? CubeWorld.Hex("#3ff2ff") : CubeWorld.Hex("#e9e9e4");
+                Color center = cyber ? CubeWorld.Hex("#ff4fd8") : CubeWorld.Hex("#f2c230");
+                foreach (float x in new[] { -w / 2f + 0.04f, w / 2f - 0.04f })
+                    RoadPart(PrimitiveType.Cube, road, new Vector3(x, mark, 0f), new Vector3(0.025f, 0.006f, len), edge, cyber);
+                for (float z = -len / 2f + 0.15f; z + 0.2f < len / 2f; z += 0.4f)
+                    RoadPart(PrimitiveType.Cube, road, new Vector3(0f, mark, z + 0.1f), new Vector3(0.03f, 0.006f, 0.2f), center, cyber);
+                break;
+            }
+        }
+        Unfold(road, delay);
     }
 
     // =====================================================================
@@ -249,6 +468,11 @@ public class Civilization : MonoBehaviour
         babelRoot.SetParent(world.RootedRoot, false);
         babelRoot.localPosition = new Vector3(0f, CubeWorld.GroundTop, 0f);
         babelParts.Add(babelRoot.gameObject);
+        // 짓기 시작하자마자 인간들이 탑 앞으로 모여든다.
+        towerRadius = 1.6f;
+        doorReady = false;
+        towerOpen = true;
+        world.Report();
 
         // 태양 바로 아래까지 닿도록 커진 세상 높이에 맞춰 층 수를 정한다.
         float sunBottom = CubeWorld.Half - 0.75f - 0.4f;
@@ -292,13 +516,13 @@ public class Civilization : MonoBehaviour
             var pop = tier.gameObject.AddComponent<PopIn>();
             pop.delay = i * 0.4f;
             pop.speckTime = i == 0 ? 0.6f : 0.12f;
+            if (i == 0) pop.onDone = () => doorReady = true;   // 1층이 서면 문으로 들어가기 시작
             last = pop.delay + pop.speckTime + pop.growTime;
         }
         towerTopLocal = tiers * tierHeight;
 
-        // 탑이 다 쌓이면 문이 열리고, 모든 인간이 들어갈 때까지 기다린다.
+        // 탑이 다 쌓이고 모든 인간이 들어갈 때까지 기다린다.
         yield return new WaitForSeconds(last + 0.2f);
-        towerOpen = true;
         world.Report();
         while (ActivePeople() > 0) yield return null;
         towerOpen = false;
@@ -345,7 +569,11 @@ public class Civilization : MonoBehaviour
         doneTime = 0f;
         collected = 0;
         towerOpen = false;
+        doorReady = false;
         babelRoot = null;
+        foreach (var road in roads) if (road) Destroy(road);
+        roads.Clear();
+        roadNodes.Clear();
         // 탑 안에 있던 인간은 리셋에서 지워지도록 다시 꺼내 둔다.
         foreach (var person in entered) if (person) person.gameObject.SetActive(true);
         entered.Clear();

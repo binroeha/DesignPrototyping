@@ -12,6 +12,7 @@ public class PopIn : MonoBehaviour
     public float speckTime = 0.5f;
     public float growTime = 0.38f;
     public System.Action onDone;
+    public bool quiet;      // 길처럼 납작한 것: 흙먼지 없이 조용히 펼쳐진다.
 
     Vector3 fullScale;
     float startTime;
@@ -54,7 +55,7 @@ public class PopIn : MonoBehaviour
             if (speck != null) Destroy(speck.gameObject);
             SetRenderers(true);
             foreach (var c in colliders) if (c) c.enabled = true;
-            Puff();
+            if (!quiet) Puff();
         }
 
         float k = Mathf.Clamp01((t - speckTime) / growTime);

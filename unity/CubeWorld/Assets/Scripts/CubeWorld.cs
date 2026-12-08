@@ -46,6 +46,8 @@ public class CubeWorld : MonoBehaviour
 
     const int MaxPeople = 60;
     const int MaxTrees = 24;
+    /// <summary>처음 심어져 있는 나무 수. 시대마다 같은 수의 건물을 짓는다.</summary>
+    public const int InitialTrees = 6;
     const int MaxRocks = 30;
 
     public static CubeWorld Instance { get; private set; }
@@ -696,7 +698,7 @@ public class CubeWorld : MonoBehaviour
     void Populate()
     {
         var occupied = new List<Vector4>();
-        for (int i = 0; i < 6; i++) SpawnTree(RandomGroundPoint(0.7f, occupied));
+        for (int i = 0; i < InitialTrees; i++) SpawnTree(RandomGroundPoint(0.7f, occupied));
         for (int i = 0; i < 5; i++) SpawnRock(RandomGroundPoint(0.5f, occupied) + Vector3.up * 0.3f, Random.Range(0.4f, 0.75f));
         for (int i = 0; i < 10; i++)
         {

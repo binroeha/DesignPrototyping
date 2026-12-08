@@ -113,7 +113,7 @@ public class Person : MonoBehaviour
         // 치울 잔해나 바벨탑 문이 있으면 그리로 간다.
         var civ = world.Civ;
         Vector3 goal = Vector3.zero;
-        bool hasGoal = civ != null && civ.TryGetGoal(body.position, out goal);
+        bool hasGoal = civ != null && civ.TryGetGoal(this, body.position, out goal);
         Vector3 target = hasGoal ? goal : world.WorldRoot.TransformPoint(targetLocal);
         Vector3 toTarget = Vector3.ProjectOnPlane(target - body.position, up);
         Vector3 desired = Vector3.zero;
@@ -122,7 +122,9 @@ public class Person : MonoBehaviour
         {
             if (civ.TryReach(this, body.position)) return;   // 탑에 들어갔다
             // 할 일이 있으면 서둘러 걷는다. (세상이 커질수록 길이 머니 조금 더 빨리)
-            desired = toTarget.normalized * baseSpeed * (2.2f + world.SunLevel) * Mathf.Sqrt(CubeWorld.Scale);
+            // 모일 자리에 도착했으면 제자리에서 기다린다.
+            if (toTarget.magnitude > 0.15f)
+                desired = toTarget.normalized * baseSpeed * (2.2f + world.SunLevel) * Mathf.Sqrt(CubeWorld.Scale);
         }
         else if (Time.time >= idleUntil)
         {
