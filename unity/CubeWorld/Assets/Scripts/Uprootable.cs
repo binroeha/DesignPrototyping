@@ -11,12 +11,22 @@ public class Uprootable : MonoBehaviour
     public float mass = 3f;
     public float minTilt;
     public bool Rooted { get; private set; } = true;
+    float quakeDelay;
+
+    void Awake() => quakeDelay = Random.Range(0.1f, 1.6f);
 
     void FixedUpdate()
     {
         if (!Rooted) return;
         var world = CubeWorld.Instance;
         if (world == null) return;
+
+        // 지진이 나면 무엇이든 반드시 뽑힌다 (조금씩 시차를 두고 우르르).
+        if (world.Quaking && world.QuakeAge > quakeDelay)
+        {
+            Uproot();
+            return;
+        }
 
         if (minTilt > 0f)
         {

@@ -63,6 +63,9 @@ public class CubeWorld : MonoBehaviour
     public float SunLevel { get; private set; }
     public bool ZeroG { get; private set; }
     public bool Quaking => Time.time < quakeUntil;
+    /// <summary>지금 지진이 시작된 지 몇 초 지났나</summary>
+    public float QuakeAge => Time.time - quakeStarted;
+    public bool SunImpacted => SunFallen && sun.TryGetComponent<FallingSun>(out var f) && f.Impacted;
     public bool SunFallen { get; private set; }
     public bool Exploded { get; private set; }
     public bool Escaping { get; private set; }
@@ -78,6 +81,10 @@ public class CubeWorld : MonoBehaviour
     readonly List<(Transform t, float nx, float nz, float lift)> decorations = new();
     readonly List<GameObject> flyers = new();
     float flashUntil;
+    float flashDuration = 0.45f;
+    Color flashColor = Color.white;
+    float quakeStarted;
+    Texture2D glowTexture;
     public IReadOnlyList<Uprootable> Trees => trees;
     Civilization civilization;
     GameObject sunRope;
@@ -433,7 +440,29 @@ public class CubeWorld : MonoBehaviour
         SpawnRock(local, Random.Range(0.45f, 0.8f));
     }
 
-    [Preserve] public void Earthquake() => quakeUntil = Time.time + 2.6f;
+    /// <summary>지진: 땅에 박힌 나무와 건물이 모두 (조금씩 시차를 두고) 뽑혀 나간다.</summary>
+    [Preserve] public void Earthquake() => Shake(2.6f);
+
+    public void Shake(float seconds)
+    {
+        if (!Quaking) quakeStarted = Time.time;
+        quakeUntil = Mathf.Max(quakeUntil, Time.time + seconds);
+    }
+
+    public bool IsGround(Collider c) => c.transform == grass || c.transform == dirt;
+
+    public void Flash(Color color, float seconds)
+    {
+        flashColor = color;
+        flashDuration = seconds;
+        flashUntil = Time.time + seconds;
+    }
+
+    public Material NewGlowMaterial()
+    {
+        if (glowTexture == null) glowTexture = MeshFactory.GlowTexture();
+        return new Material(glowMaterial) { mainTexture = glowTexture };
+    }
 
     [Preserve] public void ToggleZeroG()
     {
@@ -859,14 +888,14 @@ public class CubeWorld : MonoBehaviour
 
         // 태양 구는 조금만 켜도 불이 들어온 게 보이도록 빠르게 올라가는 곡선을 쓴다.
         Color sunColor = Ramp(SunBallRamp, glowUp);
-        if (sunMat != null) sunMat.color = sunColor;
+        if (sunMat != null && !SunFallen) sunMat.color = sunColor;   // 떨어진 태양은 FallingSun이 칠한다
         if (sunLight != null)
         {
             // 낮에 화면이 하얗게 날아가지 않도록 최대 밝기는 조금 눌러 둔다.
             sunLight.intensity = level * bright;
             sunLight.color = Color.Lerp(sunColor, Color.white, 0.25f);
         }
-        if (glow != null)
+        if (glow != null && !SunFallen)
         {
             glow.localScale = Vector3.one * (1.5f + level * 3.8f);
             Color glowColor = Ramp(SunGlowRamp, level);
@@ -894,11 +923,11 @@ public class CubeWorld : MonoBehaviour
             if (mainCamera != null) mainCamera.backgroundColor = Hex("#05060f");
         }
         // 틀이 터지는 순간 번쩍인다.
-        float flash = Mathf.Clamp01((flashUntil - Time.time) / 0.45f);
+        float flash = Mathf.Clamp01((flashUntil - Time.time) / flashDuration);
         if (flash > 0f && mainCamera != null)
         {
-            mainCamera.backgroundColor = Color.Lerp(mainCamera.backgroundColor, Color.white, flash * flash);
-            RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, Color.white, flash * 0.8f);
+            mainCamera.backgroundColor = Color.Lerp(mainCamera.backgroundColor, flashColor, flash * flash);
+            RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, flashColor, flash * 0.8f);
         }
 
         // 별은 밤에만. 태양이 15% 밝아지면 모두 사라진다.
@@ -943,7 +972,15 @@ public class CubeWorld : MonoBehaviour
         body.interpolation = RigidbodyInterpolation.Interpolate;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         Vector3 side = Vector3.ProjectOnPlane(Random.onUnitSphere, WorldUp).normalized;
-        body.AddForce(side * 1.6f, ForceMode.VelocityChange);
+        body.AddForce(side * 2.8f, ForceMode.VelocityChange);   // 탑을 비켜 땅으로 떨어지게
+
+        // 첨탑이 태양을 들이받는 순간: 불꽃이 튀고 번쩍이며 세상이 흔들린다.
+        sun.gameObject.AddComponent<FallingSun>();
+        Vector3 hit = sun.position - WorldUp * 0.4f;
+        Fx.Sparks(hit, 90, 7f * Mathf.Sqrt(Scale), 1.1f);
+        Fx.Fireball(hit, 1.1f * Mathf.Sqrt(Scale), 0.8f);
+        Flash(Color.white, 0.3f);
+        Shake(0.6f);
         Report();
     }
 
@@ -990,8 +1027,16 @@ public class CubeWorld : MonoBehaviour
             }
             pane.SetActive(false);
         }
-        flashUntil = Time.time + 0.45f;
-        quakeUntil = Time.time + 1f;
+        // 네 모서리와 위쪽 꼭짓점에서 연달아 터진다.
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 corner = new Vector3((i & 1) == 0 ? -Half : Half, (i & 2) == 0 ? -Half : Half, (i & 4) == 0 ? -Half : Half);
+            Vector3 p = WorldRoot.TransformPoint(corner);
+            Fx.Fireball(p, 1.3f * Mathf.Sqrt(Scale), Random.Range(0.8f, 1.3f));
+            Fx.Sparks(p, 40, 8f * Mathf.Sqrt(Scale), 1.2f);
+        }
+        Flash(Color.white, 0.6f);
+        Shake(1f);
         Report();
     }
 
@@ -1023,6 +1068,8 @@ public class CubeWorld : MonoBehaviour
         {
             var body = sun.GetComponent<Rigidbody>();
             if (body) DestroyImmediate(body);
+            var falling = sun.GetComponent<FallingSun>();
+            if (falling) Destroy(falling);
             sun.SetParent(WorldRoot, false);
             sun.localPosition = SunHome;
             sun.localRotation = Quaternion.identity;

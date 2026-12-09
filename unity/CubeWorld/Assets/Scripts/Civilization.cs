@@ -580,8 +580,10 @@ public class Civilization : MonoBehaviour
         yield return new WaitForSeconds(spirePop.speckTime + spirePop.growTime * 0.6f);
         world.DropSun();
 
-        // 세상을 붙잡던 틀이 전부 터져 나간다.
-        yield return new WaitForSeconds(2.2f);
+        // 태양이 땅에 부딪쳐 폭발하고 잠시 뒤, 세상을 붙잡던 틀이 전부 터져 나간다.
+        float dropped = Time.time;
+        while (!world.SunImpacted && Time.time - dropped < 4f) yield return null;
+        yield return new WaitForSeconds(1.3f);
         world.Explode();
         yield return new WaitForSeconds(0.5f);
 
