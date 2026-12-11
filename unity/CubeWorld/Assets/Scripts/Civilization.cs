@@ -116,16 +116,29 @@ public class Civilization : MonoBehaviour
         roadNodes.Clear();
 
         Current++;
+        // 바벨탑 시대에는 네온 격자를 다시 깔지 않고 걷어낸다 (인간들은 곧바로 탑을 쌓는다).
+        if (Current == Era.Babel)
+        {
+            foreach (var g in grid)
+                if (g) g.AddComponent<PopOut>().delay = Random.Range(0f, 0.2f);
+            grid.Clear();
+        }
         // 세상이 15% 커진다 (물체 크기는 그대로). 다 커질 때까지 기다렸다가 짓는다.
         world.GrowTo(Mathf.Pow(1.15f, (int)Current));
         world.Report();
         while (world.Growing) yield return null;
-        // 사이버펑크 시대부터는 땅이 네온 격자가 깔린 금속 바닥으로 바뀐다.
-        if (Current >= Era.Cyber) CyberGround();
-        yield return new WaitForSeconds(0.3f);
 
-        if (Current == Era.Babel) yield return BuildBabel();
-        else BuildEra(Current);
+        if (Current == Era.Babel)
+        {
+            yield return BuildBabel();
+        }
+        else
+        {
+            // 사이버펑크 시대에는 땅이 네온 격자가 깔린 금속 바닥으로 바뀐다.
+            if (Current == Era.Cyber) CyberGround();
+            yield return new WaitForSeconds(0.3f);
+            BuildEra(Current);
+        }
         world.Report();
         advancing = false;
     }
