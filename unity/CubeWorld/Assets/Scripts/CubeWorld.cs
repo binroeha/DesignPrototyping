@@ -249,7 +249,7 @@ public class CubeWorld : MonoBehaviour
         for (int i = 0; i < people.Count; i++)
         {
             var person = people[i];
-            if (!person) continue;
+            if (!person || !person.gameObject.activeInHierarchy) continue;   // 탑 안에 있는 인간은 나온 뒤에 튕겨 나간다
             var body = person.GetComponent<Rigidbody>();
             if (i % 2 == 0) FlyAway(body, up, 0.22f, 0.9f, 4f);
             else Hover(body);
@@ -271,14 +271,26 @@ public class CubeWorld : MonoBehaviour
         if (body.linearVelocity.magnitude > maxSpeed) body.linearVelocity = body.linearVelocity.normalized * maxSpeed;
     }
 
-    /// <summary>세계 가운데 근처(틀이 있던 크기 안)에 머물며 천천히 떠다니게 한다.</summary>
+    readonly HashSet<Rigidbody> hoverKicked = new();
+
+    /// <summary>
+    /// 처음 한 번은 폭발에 밀려 사방으로 튕겨 나가고, 그 뒤엔 차차 느려져
+    /// 터진 잔해들 사이(원래 상자 크기의 1.6배 안)에서 천천히 떠다닌다.
+    /// </summary>
     void Hover(Rigidbody body)
     {
         Vector3 offset = body.position - WorldRoot.position;
-        float limit = Half * 0.95f;
-        if (offset.magnitude > limit) body.AddForce(-offset.normalized * 0.6f, ForceMode.Acceleration);
-        body.linearVelocity *= Mathf.Exp(-Time.fixedDeltaTime * 0.6f);
-        if (body.linearVelocity.magnitude > 0.6f) body.linearVelocity = body.linearVelocity.normalized * 0.6f;
+        if (hoverKicked.Add(body))
+        {
+            Vector3 outward = offset.sqrMagnitude < 0.0001f ? Random.onUnitSphere : offset.normalized;
+            outward = (outward + Random.insideUnitSphere * 0.5f + WorldUp * 0.3f).normalized;
+            body.linearVelocity = outward * Random.Range(3.5f, 6f) * Mathf.Sqrt(Scale);
+            body.angularVelocity = Random.insideUnitSphere * 4f;
+            return;
+        }
+        float limit = Half * 1.6f;
+        if (offset.magnitude > limit) body.AddForce(-offset.normalized * 0.8f, ForceMode.Acceleration);
+        body.linearVelocity *= Mathf.Exp(-Time.fixedDeltaTime * 0.7f);
     }
 
     void Update()
@@ -1024,7 +1036,7 @@ public class CubeWorld : MonoBehaviour
             var piece = Instantiate(bar, bar.transform.position, bar.transform.rotation, PropsRoot);
             piece.transform.localScale = bar.transform.lossyScale;
             Vector3 outward = (bar.transform.position - center).normalized;
-            Launch(piece, outward * Random.Range(5f, 8f) + Random.insideUnitSphere * 1.2f, Random.insideUnitSphere * 5f);
+            Launch(piece, outward * Random.Range(8f, 13f) + Random.insideUnitSphere * 2f, Random.insideUnitSphere * 7f);
             bar.SetActive(false);
         }
         // 유리 여섯 면: 조각조각 깨져 바깥으로 흩어진다.
@@ -1049,7 +1061,7 @@ public class CubeWorld : MonoBehaviour
                 var shardRenderer = shard.GetComponent<MeshRenderer>();
                 shardRenderer.sharedMaterial = glassMaterial;
                 shardRenderer.shadowCastingMode = ShadowCastingMode.Off;
-                Launch(shard, normal * Random.Range(3f, 7f) + Random.insideUnitSphere * 1.5f, Random.insideUnitSphere * 7f);
+                Launch(shard, normal * Random.Range(5f, 10f) + Random.insideUnitSphere * 2f, Random.insideUnitSphere * 9f);
             }
             pane.SetActive(false);
         }
@@ -1091,13 +1103,13 @@ public class CubeWorld : MonoBehaviour
         outward.Normalize();
         if (flingNext)
         {
-            var flyer = Launch(go, (outward * Random.Range(10f, 17f) + Random.insideUnitSphere * 3f) * k, Random.insideUnitSphere * 9f);
+            var flyer = Launch(go, (outward * Random.Range(14f, 22f) + Random.insideUnitSphere * 4f) * k, Random.insideUnitSphere * 11f);
             flyer.drag = 0.05f;
         }
         else
         {
             // 처음엔 세게 터져 나가다가 원래 상자 크기 안팎까지 퍼진 뒤 천천히 멈춘다.
-            var flyer = Launch(go, (outward * Random.Range(3.2f, 6f) + Random.insideUnitSphere * 1.2f) * k, Random.insideUnitSphere * 5f);
+            var flyer = Launch(go, (outward * Random.Range(5f, 8.5f) + Random.insideUnitSphere * 1.8f) * k, Random.insideUnitSphere * 6f);
             flyer.drag = 1.1f;
             flyer.spinDrag = 0.35f;
             flyer.life = 0f;
@@ -1293,6 +1305,7 @@ public class CubeWorld : MonoBehaviour
         SunFallen = false;
         Exploded = false;
         Escaping = false;
+        hoverKicked.Clear();
     }
 
     /// <summary>혹시라도 큐브 밖으로 빠져나간 물체는 안으로 되돌린다.</summary>

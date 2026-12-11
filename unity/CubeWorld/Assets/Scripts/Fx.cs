@@ -11,19 +11,38 @@ public static class Fx
         new Color(1f, 0.98f, 0.85f), new Color(1f, 0.86f, 0.35f), new Color(1f, 0.6f, 0.15f), new Color(1f, 0.35f, 0.08f),
     };
 
-    /// <summary>사방으로 튀는 불꽃. 날아가는 방향으로 길게 늘어나 꼬리를 끈다.</summary>
+    static Material[] sparkMaterials;
+
+    /// <summary>불꽃 알갱이용 둥근 빛 재질 (색마다 하나씩 만들어 같이 쓴다).</summary>
+    static Material SparkMaterial(int index)
+    {
+        if (sparkMaterials == null || sparkMaterials[0] == null)
+        {
+            sparkMaterials = new Material[HotColors.Length];
+            for (int i = 0; i < HotColors.Length; i++)
+            {
+                sparkMaterials[i] = CubeWorld.Instance.NewGlowMaterial();
+                Color c = HotColors[i];
+                c.a = 0.9f;
+                sparkMaterials[i].SetColor("_TintColor", c);
+            }
+        }
+        return sparkMaterials[index];
+    }
+
+    /// <summary>사방으로 튀는 불꽃. 카메라를 바라보는 둥근 빛 알갱이라 네모나게 보이지 않는다.</summary>
     public static void Sparks(Vector3 position, int count, float speed, float size = 1f, Vector3 bias = default)
     {
         var world = CubeWorld.Instance;
         for (int i = 0; i < count; i++)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.Destroy(go.GetComponent<Collider>());
             go.name = "Spark";
             go.transform.SetParent(world.PropsRoot, false);
             go.transform.position = position + Random.insideUnitSphere * 0.15f * size;
             var r = go.GetComponent<MeshRenderer>();
-            r.sharedMaterial = world.Unlit(HotColors[Random.Range(0, HotColors.Length)]);
+            r.sharedMaterial = SparkMaterial(Random.Range(0, HotColors.Length));
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var spark = go.AddComponent<Spark>();
             spark.velocity = (Random.onUnitSphere + bias).normalized * speed * Random.Range(0.35f, 1.1f);
@@ -61,9 +80,9 @@ public class Spark : MonoBehaviour
         transform.position += velocity * dt;
         float k = 1f - age / life;
         if (k <= 0f) { Destroy(gameObject); return; }
-        float speed = velocity.magnitude;
-        if (speed > 0.01f) transform.rotation = Quaternion.LookRotation(velocity / speed);
-        transform.localScale = new Vector3(thickness * k, thickness * k, thickness + speed * 0.09f);
+        var cam = Camera.main;
+        if (cam != null) transform.rotation = cam.transform.rotation;
+        transform.localScale = Vector3.one * thickness * 6f * k;
     }
 }
 
