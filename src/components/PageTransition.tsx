@@ -132,13 +132,3 @@ export function PageTransition({ run, onDone }: { run: TransitionRun | null; onD
     </div>
   )
 }
-
-/** 전환 뒤 고정 헤더 높이를 고려해 해당 섹션 맨 위로 즉시 이동 */
-export function jumpToSection(id: string, { onlyForward = false } = {}) {
-  const element = document.getElementById(id)
-  if (!element) return
-  const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 0
-  const top = id === 'prototype' ? 0 : element.getBoundingClientRect().top + window.scrollY - header
-  if (onlyForward && window.scrollY >= top) return
-  window.scrollTo({ top, behavior: 'instant' })
-}

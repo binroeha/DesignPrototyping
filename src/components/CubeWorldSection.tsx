@@ -3,26 +3,30 @@ import '../../styles/cubeworld.css'
 import { ConnectionControl } from './ConnectionControl'
 import type { Status } from '../lib/device'
 import { isDemoMode } from '../lib/supabase'
+import { PRODUCT } from '../product'
 import { loadCubeWorld, onCubeWorldProgress, type UnityInstance, type WorldState } from '../lib/cubeWorld'
 
 const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
 const ERA_NAMES = ['나무 시대', '나무집 시대', '중세 시대', '아파트 시대', '사이버펑크 시대', '바벨탑', '우주로 탈출']
-const ERA_THINGS = ['나무', '나무집', '중세 건물', '아파트', '미래 건물']
 const ERA_SUBJECTS = ['나무가', '나무집이', '중세 건물이', '아파트가', '미래 건물이']
 type Phase = 'idle' | 'loading' | 'ready' | 'error'
 
 export function CubeWorldSection({
+  active,
   status,
   onToggleConnect,
   sensorValue,
-  onBack,
+  onReady,
   onSunFall,
 }: {
+  /** 지금 보고 있는 화면인지. 아니면 숨겨 두고 세계를 멈춘다. */
+  active: boolean
   status: Status
   onToggleConnect: () => void
   /** 센서 기울기(도). 앞으로 +, 뒤로 - */
   sensorValue: number | undefined
-  onBack: () => void
+  /** 세계가 다 불러와져 실행됐을 때 (센서 자동 연결) */
+  onReady: () => void
   /** 바벨탑이 태양을 떨어뜨렸을 때 (진짜 조명 끄기) */
   onSunFall: () => void
 }) {
@@ -32,7 +36,7 @@ export function CubeWorldSection({
   const instanceRef = useRef<UnityInstance | null>(null)
   const dragRef = useRef<{ id: number; x: number; y: number } | null>(null)
   const [shouldLoad, setShouldLoad] = useState(false)
-  const [visible, setVisible] = useState(false)
+  const visible = active
   const [phase, setPhase] = useState<Phase>('idle')
   const [progress, setProgress] = useState(0)
   const [attempt, setAttempt] = useState(0)
@@ -49,24 +53,15 @@ export function CubeWorldSection({
     instanceRef.current?.SendMessage('CubeWorld', method, value)
   }, [])
 
-  // 대시보드를 보고 있을 때 미리 내려받기 시작한다.
+  // 조립 장면을 보는 동안 조금 뒤에 미리 내려받기 시작하고, 이 화면으로 오면 바로 불러온다.
   useEffect(() => {
-    const section = sectionRef.current
-    if (!section) return
-    const preload = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) setShouldLoad(true)
-      },
-      { rootMargin: '100% 0px' },
-    )
-    const onScreen = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
-    preload.observe(section)
-    onScreen.observe(section)
-    return () => {
-      preload.disconnect()
-      onScreen.disconnect()
+    if (active) {
+      setShouldLoad(true)
+      return
     }
-  }, [])
+    const timer = window.setTimeout(() => setShouldLoad(true), 3500)
+    return () => window.clearTimeout(timer)
+  }, [active])
 
   useEffect(() => onCubeWorldProgress(setProgress), [])
 
@@ -89,6 +84,12 @@ export function CubeWorldSection({
       active = false
     }
   }, [shouldLoad, attempt])
+
+  const onReadyRef = useRef(onReady)
+  onReadyRef.current = onReady
+  useEffect(() => {
+    if (ready) onReadyRef.current()
+  }, [ready])
 
   useEffect(() => {
     const onState = (event: Event) => setWorld((event as CustomEvent<WorldState>).detail)
@@ -171,7 +172,14 @@ export function CubeWorldSection({
   const people = world?.people ?? 0
 
   return (
-    <section className="cube-world" id="world" ref={sectionRef} aria-labelledby="world-title">
+    <section
+      className={`cube-world${active ? '' : ' is-offscreen'}`}
+      id="world"
+      ref={sectionRef}
+      aria-labelledby="world-title"
+      aria-hidden={!active}
+      inert={!active}
+    >
       <div className="cube-world-inner">
         <div className="cube-world-stage">
           <canvas ref={canvasRef} className="cube-world-canvas" id="cube-world-canvas" tabIndex={-1} aria-label="상자 속 세계 3D 화면" />
@@ -206,28 +214,6 @@ export function CubeWorldSection({
             </div>
           )}
 
-          <button className="t-label cube-world-back" type="button" onClick={onBack}>
-            <span aria-hidden="true">↑</span> 대시보드
-          </button>
-
-          {ready && world && (
-            <div className="cube-world-hud" aria-live="polite">
-              <span className="chip">
-                넘어진 인간 {world.fallen}/{world.people}
-              </span>
-              <span className={`chip${era >= 5 ? ' is-on' : ''}`}>
-                {ERA_NAMES[era]}
-                {era < 5 && world.total > 0 && ` · 남은 ${ERA_THINGS[era]} ${world.standing}/${world.total}`}
-                {era < 5 && world.debris > 0 && ` · 치울 잔해 ${world.debris}`}
-                {era === 5 && ` · 탑에 들어간 인간 ${world.entered}/${world.people}`}
-              </span>
-              {world.quaking && <span className="chip is-on">지진 중</span>}
-              {world.zeroG && <span className="chip is-on">무중력</span>}
-            </div>
-          )}
-
-          {ready && <p className="t-caption cube-world-hint">끌어서 둘러보고, 스크롤로 확대·축소해요</p>}
-
           {/* 패널을 스크롤하지 않아도 항상 보이는 리셋 버튼 */}
           <button className="t-label cube-world-reset-float" type="button" onClick={() => send('ResetWorld')} disabled={!ready}>
             <span aria-hidden="true">↺</span> 세계 리셋
@@ -241,7 +227,7 @@ export function CubeWorldSection({
               상자 속 세계
             </h2>
             <p className="t-body section-description">
-              제품 가운데의 상자를 흔들고 돌리면 안의 세계도 함께 돌아요. 많이 기울일수록 인조 태양이 밝아집니다.
+              제품 가운데의 상자를 흔들고 돌리면 안의 세계도 함께 돌아요. 많이 기울일수록 인조 태양이 밝아집니다. 게임 화면은 끌어서 둘러보고, 스크롤로 확대·축소해요.
             </p>
           </header>
 
@@ -380,6 +366,7 @@ export function CubeWorldSection({
           <button className="t-label connection-button cube-world-reset" type="button" onClick={() => send('ResetWorld')} disabled={!ready}>
             세계 초기화
           </button>
+          <p className="t-caption cube-world-copy">© 2026 {PRODUCT.name} · Design Prototyping</p>
         </aside>
       </div>
     </section>
