@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import * as THREE from 'three'
 import { PRODUCT } from '../product'
-import { ANIM_END } from '../lib/sunScroll'
+import { ANIM_END, STOP_AT } from '../lib/sunScroll'
 
 /*
  * 스크롤 진행도(0→1)에 따라
@@ -30,7 +30,6 @@ const STEPS = [
   { at: 0.93, label: '정지' },
 ]
 const LIGHT_AT = 0.6
-const STOP_AT = 0.93
 
 // 원본 전환 도형 배치(.p_ef01~08)를 크기만 줄여 가장자리에 둔다.
 const SHAPES = [

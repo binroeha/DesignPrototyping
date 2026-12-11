@@ -6,7 +6,8 @@ export type GateState = { dir: GateDir | null; amount: number }
 
 /*
  * 화면 끝에 닿은 뒤 한 번 더 미는 만큼을 모아 두었다가, 충분히 밀었을 때만 다음 화면으로 넘긴다.
- *  - 끝에 닿는 순간까지 이어진 스크롤(관성 포함)은 세지 않는다. 손을 떼고 다시 밀어야 쌓인다.
+ *  - 끝에 닿는 순간까지 이어진 관성 스크롤은 세지 않는다. 손을 떼고 다시 밀거나,
+ *    같은 손짓이라도 끝에 닿은 뒤 다시 힘을 주면(휠 값이 커지면) 그때부터 쌓인다.
  *  - 모으는 동안 화면은 움직이지 않는다 (문서 끝이라 더 내려갈 곳이 없다).
  *  - 조금 밀다 멈추면 다시 0으로 돌아간다.
  */
@@ -39,6 +40,7 @@ export function useEdgeGate({ atEdge, onPass }: Options): GateState {
     let pullDir: GateDir | null = null
     let lastWheel = 0
     let wheelGestureOk = false
+    let lastAbs = 0
     let touchY: number | null = null
     let touchGestureOk: boolean | null = null
     let idleTimer = 0
@@ -86,8 +88,12 @@ export function useEdgeGate({ atEdge, onPass }: Options): GateState {
       const now = performance.now()
       const newGesture = now - lastWheel > GESTURE_GAP
       lastWheel = now
+      const abs = Math.abs(delta)
+      // 관성은 값이 줄어들기만 한다. 끝에서 값이 다시 커지면 손으로 미는 중이다.
+      const pushing = abs > lastAbs + 1
+      lastAbs = abs
       const edge = optionsRef.current.atEdge(dir, event.target)
-      if (newGesture) wheelGestureOk = edge
+      if (newGesture || (edge && pushing)) wheelGestureOk = wheelGestureOk || edge
       if (!edge) {
         wheelGestureOk = false
         reset()

@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { PageTransition, TRANSITION_CLASS, type TransitionRun } from './components/PageTransition'
 import { GateHint } from './components/GateHint'
 import { CubeWorldSection } from './components/CubeWorldSection'
-import { jumpToHeroProgress } from './lib/sunScroll'
+import { HERO_STOP_RAW, heroProgress, jumpToHeroProgress } from './lib/sunScroll'
 import { canScrollInside, useEdgeGate, type GateDir } from './lib/useEdgeGate'
 import { connectSensor, disconnectSensor, setLedPower } from './lib/device'
 import type { Reading, Status } from './lib/device'
@@ -66,7 +66,7 @@ export default function App() {
   )
   const gate = useEdgeGate({ atEdge, onPass: (dir) => goTo(dir === 'down' ? 'world' : 'hero') })
 
-  // 히어로 끝에 닿아 있으면 "더 내리면" 안내를 보인다.
+  // 조립이 '정지'에 닿는 순간부터 "더 내리면" 안내를 보인다.
   useEffect(() => {
     if (screen !== 'hero') {
       setAtHeroEnd(false)
@@ -74,7 +74,9 @@ export default function App() {
     }
     const check = () => {
       const transitioning = document.documentElement.classList.contains(TRANSITION_CLASS)
-      setAtHeroEnd(!transitioning && window.scrollY >= maxScroll() - 2)
+      const raw = heroProgress()
+      const stopped = window.scrollY >= maxScroll() - 2 || (raw !== null && raw >= HERO_STOP_RAW - 0.002)
+      setAtHeroEnd(!transitioning && stopped)
     }
     check()
     window.addEventListener('scroll', check, { passive: true })
