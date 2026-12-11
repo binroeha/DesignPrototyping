@@ -18,6 +18,15 @@ from supabase import create_client
 BAUD_RATE = 9600
 SERIAL_READ_TIMEOUT_SECONDS = 0.1
 RECONNECT_DELAY_SECONDS = 1.0
+DEVICE_STATE_POLL_SECONDS = 1.0
+DEVICE_ID = "lamp-01"  # src/product.ts의 DEVICE_ID와 같아야 한다.
+DEFAULT_BLUETOOTH_PORT = "/dev/cu.BT04-A"
+# 맥에서 블루투스 시리얼 모듈(HC-05/06 호환)이 잡히는 포트 이름들.
+BLUETOOTH_PORT_PATTERNS = (
+    "/dev/cu.BT04*",
+    "/dev/cu.HC-0*",
+    "/dev/cu.JDY*",
+)
 PROJECT_DIR = Path(__file__).resolve().parent
 ENV_FILES = (PROJECT_DIR / ".env", PROJECT_DIR / "viola.env")
 
@@ -44,12 +53,15 @@ def parse_tilt_deviation(line: str) -> int | float | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Read calibrated MPU tilt deviation from an Arduino and insert it into Supabase."
+        description=(
+            "Read calibrated MPU tilt deviation from an Arduino over Bluetooth, insert it into "
+            "Supabase, and send the web power switch back to the Arduino."
+        )
     )
     parser.add_argument(
         "--port",
-        default="/dev/cu.usbmodem101",
-        help="Arduino serial port (default: /dev/cu.usbmodem101)",
+        default=DEFAULT_BLUETOOTH_PORT,
+        help=f"Bluetooth serial port (default: {DEFAULT_BLUETOOTH_PORT})",
     )
     args = parser.parse_args()
 
@@ -67,16 +79,20 @@ def main() -> int:
         return 1
 
     client = create_client(supabase_url, supabase_key)
+    power_sync = PowerSync(client)
     print(f"Reading {args.port} at {BAUD_RATE} baud. Press Ctrl+C to stop.")
 
-    # 제품을 흔들다 USB가 빠져도 꺼지지 않고, 다시 꽂히면 이어서 올린다.
+    # 블루투스가 끊겨도 꺼지지 않고, 다시 잡히면 이어서 올린다.
     waiting = False
     try:
         while True:
             port = resolve_port(args.port)
             if port is None:
                 if not waiting:
-                    print("Arduino not found. Waiting for it to be plugged in…", file=sys.stderr)
+                    print(
+                        "Bluetooth module not found. Pair it in System Settings → Bluetooth. Waiting…",
+                        file=sys.stderr,
+                    )
                     waiting = True
                 time.sleep(RECONNECT_DELAY_SECONDS)
                 continue
@@ -85,7 +101,7 @@ def main() -> int:
                 print(f"Connected to {port}.")
             waiting = False
             try:
-                run_session(port, client)
+                run_session(port, client, power_sync)
             except (serial.SerialException, OSError) as error:
                 print(f"Serial port error: {error}. Reconnecting…", file=sys.stderr)
                 time.sleep(RECONNECT_DELAY_SECONDS)
@@ -95,18 +111,64 @@ def main() -> int:
 
 
 def resolve_port(requested: str) -> str | None:
-    """요청한 포트가 없으면 USB 시리얼 포트를 찾아 쓴다. (다시 꽂으면 이름이 바뀔 수 있다)"""
+    """요청한 포트가 없으면 다른 블루투스 시리얼 모듈 포트를 찾는다. USB 포트는 쓰지 않는다."""
     if Path(requested).exists():
         return requested
     candidates = sorted(
-        glob.glob("/dev/cu.usbmodem*")
-        + glob.glob("/dev/cu.usbserial*")
-        + glob.glob("/dev/cu.wchusbserial*")
+        port for pattern in BLUETOOTH_PORT_PATTERNS for port in glob.glob(pattern)
     )
     return candidates[0] if candidates else None
 
 
-def run_session(port: str, client) -> None:
+class PowerSync:
+    """웹의 전원 스위치(device_state.led_on)를 읽어 바뀔 때만 아두이노로 ON/OFF를 보낸다."""
+
+    def __init__(self, client) -> None:
+        self.client = client
+        self.enabled = True
+        self.sent: bool | None = None
+        self.next_poll = 0.0
+
+    def reset(self) -> None:
+        # 새로 연결되면 현재 상태를 한 번 다시 보낸다.
+        self.sent = None
+        self.next_poll = 0.0
+
+    def poll(self, arduino) -> None:
+        if not self.enabled or time.monotonic() < self.next_poll:
+            return
+        self.next_poll = time.monotonic() + DEVICE_STATE_POLL_SECONDS
+        try:
+            result = (
+                self.client.table("device_state")
+                .select("led_on")
+                .eq("device_id", DEVICE_ID)
+                .maybe_single()
+                .execute()
+            )
+        except APIError as error:
+            if getattr(error, "code", None) == "PGRST205":
+                print("device_state table not found; power switch sync is off.", file=sys.stderr)
+                self.enabled = False
+            else:
+                print(f"Could not read device_state: {error}", file=sys.stderr)
+            return
+        except HTTPError as error:
+            print(f"Could not read device_state: {error}", file=sys.stderr)
+            return
+
+        data = getattr(result, "data", None) if result is not None else None
+        if not data or not isinstance(data.get("led_on"), bool):
+            return
+        led_on = data["led_on"]
+        if led_on == self.sent:
+            return
+        arduino.write(b"ON\r\n" if led_on else b"OFF\r\n")
+        self.sent = led_on
+        print(f"Sent power {'ON' if led_on else 'OFF'} to Arduino.")
+
+
+def run_session(port: str, client, power_sync: PowerSync) -> None:
     """포트가 연결된 동안 읽고 올린다. 연결이 끊기면 SerialException/OSError를 던진다."""
     with serial.Serial(port, BAUD_RATE, timeout=SERIAL_READ_TIMEOUT_SECONDS) as arduino:
         latest_value: queue.Queue[int | float] = queue.Queue(maxsize=1)
@@ -138,6 +200,7 @@ def run_session(port: str, client) -> None:
 
         reader = threading.Thread(target=read_serial, daemon=True)
         reader.start()
+        power_sync.reset()
         try:
             while True:
                 try:
@@ -146,6 +209,8 @@ def run_session(port: str, client) -> None:
                     pass
                 else:
                     raise error
+
+                power_sync.poll(arduino)
 
                 try:
                     value = latest_value.get(timeout=SERIAL_READ_TIMEOUT_SECONDS)
