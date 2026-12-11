@@ -604,6 +604,8 @@ public class Civilization : MonoBehaviour
     }
 
     public bool TowerOpen => towerOpen;
+    /// <summary>지금 서 있는 바벨탑 (없으면 null). 폭발 때 산산조각 낸다.</summary>
+    public Transform BabelRoot => babelRoot;
 
     /// <summary>세계 리셋: 처음(나무 시대)으로 되돌린다.</summary>
     public void ResetEra()

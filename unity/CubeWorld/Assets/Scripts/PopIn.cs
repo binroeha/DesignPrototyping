@@ -163,15 +163,22 @@ public class Flyer : MonoBehaviour
 {
     public Vector3 velocity;
     public Vector3 spin;
+    /// <summary>속도가 줄어드는 정도. 크면 금방 멈춰 그 자리에 떠 있다.</summary>
+    public float drag = 0.15f;
+    /// <summary>회전이 줄어드는 정도. 0이면 계속 같은 속도로 돈다.</summary>
+    public float spinDrag;
+    /// <summary>이 시간이 지나면 사라진다. 0 이하면 리셋 때까지 남는다.</summary>
+    public float life = 25f;
     float age;
 
     void Update()
     {
         float dt = Time.deltaTime;
         age += dt;
-        velocity *= Mathf.Exp(-dt * 0.15f);
+        velocity *= Mathf.Exp(-dt * drag);
+        if (spinDrag > 0f) spin *= Mathf.Exp(-dt * spinDrag);
         transform.position += velocity * dt;
         transform.Rotate(spin * Mathf.Rad2Deg * dt, Space.World);
-        if (age > 25f) Destroy(gameObject);
+        if (life > 0f && age > life) Destroy(gameObject);
     }
 }

@@ -80,6 +80,9 @@ public class CubeWorld : MonoBehaviour
     readonly List<(GameObject bar, int axis, int a, int b)> frameBars = new();
     readonly List<(Transform t, float nx, float nz, float lift)> decorations = new();
     readonly List<GameObject> flyers = new();
+    bool groundShattered;
+    // 폭발 조각과 인간은 번갈아 가며 절반은 화면 밖으로, 절반은 근처에 떠 있게 한다.
+    bool flingNext;
     float flashUntil;
     float flashDuration = 0.45f;
     Color flashColor = Color.white;
@@ -242,17 +245,40 @@ public class CubeWorld : MonoBehaviour
     void PushToSpace()
     {
         Vector3 up = WorldUp;
-        foreach (var person in people)
+        // 인간과 바위도 절반(짝수 번째)은 화면 밖 우주로 떠나고, 절반은 터진 자리 근처에 둥둥 떠 있다.
+        for (int i = 0; i < people.Count; i++)
         {
+            var person = people[i];
             if (!person) continue;
             var body = person.GetComponent<Rigidbody>();
-            Vector3 outward = (body.position - WorldRoot.position).normalized;
-            // 천천히 떠올라야 빠져나가는 모습이 보인다. 틀이 다 터졌으니 사방으로 흩어진다.
-            body.AddForce(up * 0.22f + outward * 0.18f, ForceMode.Acceleration);
-            if (body.linearVelocity.magnitude > 1.1f) body.linearVelocity = body.linearVelocity.normalized * 1.1f;
+            if (i % 2 == 0) FlyAway(body, up, 0.22f, 0.9f, 4f);
+            else Hover(body);
         }
-        foreach (var rock in rocks)
-            if (rock) rock.AddForce(up * 0.25f, ForceMode.Acceleration);
+        for (int i = 0; i < rocks.Count; i++)
+        {
+            var rock = rocks[i];
+            if (!rock) continue;
+            if (i % 2 == 0) FlyAway(rock, up, 0.25f, 0.6f, 4f);
+            else Hover(rock);
+        }
+    }
+
+    void FlyAway(Rigidbody body, Vector3 up, float lift, float push, float maxSpeed)
+    {
+        Vector3 outward = body.position - WorldRoot.position;
+        outward = outward.sqrMagnitude < 0.0001f ? Random.onUnitSphere : outward.normalized;
+        body.AddForce(up * lift + outward * push, ForceMode.Acceleration);
+        if (body.linearVelocity.magnitude > maxSpeed) body.linearVelocity = body.linearVelocity.normalized * maxSpeed;
+    }
+
+    /// <summary>세계 가운데 근처(틀이 있던 크기 안)에 머물며 천천히 떠다니게 한다.</summary>
+    void Hover(Rigidbody body)
+    {
+        Vector3 offset = body.position - WorldRoot.position;
+        float limit = Half * 0.95f;
+        if (offset.magnitude > limit) body.AddForce(-offset.normalized * 0.6f, ForceMode.Acceleration);
+        body.linearVelocity *= Mathf.Exp(-Time.fixedDeltaTime * 0.6f);
+        if (body.linearVelocity.magnitude > 0.6f) body.linearVelocity = body.linearVelocity.normalized * 0.6f;
     }
 
     void Update()
@@ -1027,6 +1053,10 @@ public class CubeWorld : MonoBehaviour
             }
             pane.SetActive(false);
         }
+        // 땅과 바벨탑, 땅에 박혀 있던 것들도 산산조각 난다.
+        ShatterGround(center);
+        ShatterBabel();
+
         // 네 모서리와 위쪽 꼭짓점에서 연달아 터진다.
         for (int i = 0; i < 8; i++)
         {
@@ -1040,12 +1070,136 @@ public class CubeWorld : MonoBehaviour
         Report();
     }
 
-    void Launch(GameObject go, Vector3 velocity, Vector3 spin)
+    Flyer Launch(GameObject go, Vector3 velocity, Vector3 spin)
     {
         var flyer = go.AddComponent<Flyer>();
         flyer.velocity = velocity;
         flyer.spin = spin;
         flyers.Add(go);
+        return flyer;
+    }
+
+    /// <summary>
+    /// 폭발 조각 하나를 날린다. 번갈아 가며 절반은 빠르게 화면 밖으로 사라지고,
+    /// 절반은 조금만 밀려나 천천히 멈춘 뒤 리셋할 때까지 그 자리에 떠 있다.
+    /// </summary>
+    void LaunchHalf(GameObject go, Vector3 outward)
+    {
+        flingNext = !flingNext;
+        float k = Mathf.Sqrt(Scale);
+        if (outward.sqrMagnitude < 0.0001f) outward = Random.onUnitSphere;
+        outward.Normalize();
+        if (flingNext)
+        {
+            var flyer = Launch(go, (outward * Random.Range(7f, 12f) + Random.insideUnitSphere * 2f) * k, Random.insideUnitSphere * 6f);
+            flyer.drag = 0.05f;
+        }
+        else
+        {
+            var flyer = Launch(go, (outward * Random.Range(0.5f, 1.4f) + Random.insideUnitSphere * 0.35f) * k, Random.insideUnitSphere * 2.5f);
+            flyer.drag = 0.8f;
+            flyer.spinDrag = 0.25f;
+            flyer.life = 0f;
+        }
+    }
+
+    /// <summary>땅(흙·잔디)을 격자 조각으로 쪼개 날리고, 땅에 박힌 길·건물·나무도 함께 날린다.</summary>
+    void ShatterGround(Vector3 center)
+    {
+        groundShattered = true;
+        var dirtMat = dirt.GetComponent<MeshRenderer>().sharedMaterial;
+        var grassMat = grass.GetComponent<MeshRenderer>().sharedMaterial;
+        float dirtTop = GroundTop - 0.22f;
+        float dirtHeight = dirtTop + Half;
+        float grassHeight = GroundTop - dirtTop;
+        const int n = 6;
+        float cell = Size / n;
+        for (int i = 0; i < n; i++)
+        {
+            for (int j = 0; j < n; j++)
+            {
+                float x = -Half + cell * (i + 0.5f);
+                float z = -Half + cell * (j + 0.5f);
+                var chunk = new GameObject("GroundChunk").transform;
+                chunk.SetParent(PropsRoot, false);
+                chunk.SetPositionAndRotation(WorldRoot.TransformPoint(new Vector3(x, (-Half + GroundTop) / 2f, z)), WorldRoot.rotation);
+                float w = cell * Random.Range(0.86f, 0.97f);
+                float h = dirtHeight * Random.Range(0.75f, 1f);
+                ChunkPart(chunk, new Vector3(0f, (dirtHeight - h) / 2f - grassHeight / 2f, 0f), new Vector3(w, h, w), dirtMat);
+                ChunkPart(chunk, new Vector3(0f, (dirtHeight + grassHeight) / 2f - grassHeight / 2f, 0f), new Vector3(w, grassHeight, w), grassMat);
+                LaunchHalf(chunk.gameObject, chunk.position - center);
+            }
+        }
+        dirt.gameObject.SetActive(false);
+        grass.gameObject.SetActive(false);
+        dirtBand.gameObject.SetActive(false);
+        foreach (var (t, _, _, _) in decorations) if (t) t.gameObject.SetActive(false);
+
+        // 땅에 박혀 있던 것(길, 바닥 무늬, 심은 나무, 남은 건물). 바벨탑은 따로 쪼갠다.
+        var babel = civilization.BabelRoot;
+        var rooted = new List<Transform>();
+        foreach (Transform child in rootedRoot) if (child != babel) rooted.Add(child);
+        foreach (var t in rooted)
+        {
+            foreach (var body in t.GetComponentsInChildren<Rigidbody>()) body.isKinematic = true;
+            foreach (var col in t.GetComponentsInChildren<Collider>()) col.enabled = false;
+            t.SetParent(PropsRoot, true);
+            LaunchHalf(t.gameObject, t.position - center);
+        }
+    }
+
+    void ChunkPart(Transform parent, Vector3 localPosition, Vector3 size, Material material)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = "Chunk";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPosition;
+        go.transform.localScale = size;
+        go.GetComponent<MeshRenderer>().sharedMaterial = material;
+    }
+
+    /// <summary>바벨탑 층마다 돌덩이 여러 개로 쪼개 날리고, 첨탑은 통째로 날린다.</summary>
+    void ShatterBabel()
+    {
+        var babel = civilization.BabelRoot;
+        if (babel == null || !babel.gameObject.activeSelf) return;
+        Vector3 axisPoint = babel.position;
+        Vector3 up = babel.up;
+        var spires = new List<Transform>();
+        foreach (Transform tier in babel)
+        {
+            if (tier.name == "Spire") { spires.Add(tier); continue; }
+            if (tier.name != "Tier" || tier.childCount == 0) continue;
+            var body = tier.GetChild(0);
+            float r = body.localScale.x / 2f;
+            float h = body.localScale.y * 2f;
+            var material = body.GetComponent<MeshRenderer>().sharedMaterial;
+            int pieces = Mathf.Clamp(Mathf.RoundToInt(r * 4f), 3, 7);
+            for (int k = 0; k < pieces; k++)
+            {
+                float a = (k + Random.Range(-0.2f, 0.2f)) / pieces * Mathf.PI * 2f;
+                Vector3 local = new Vector3(Mathf.Cos(a) * r * 0.55f, h / 2f, Mathf.Sin(a) * r * 0.55f);
+                var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                rock.name = "BabelChunk";
+                Destroy(rock.GetComponent<Collider>());
+                rock.transform.SetParent(PropsRoot, false);
+                rock.transform.SetPositionAndRotation(
+                    tier.TransformPoint(local),
+                    babel.rotation * Quaternion.Euler(Random.Range(-12f, 12f), -a * Mathf.Rad2Deg, Random.Range(-12f, 12f)));
+                float s = Random.Range(0.8f, 1.1f);
+                rock.transform.localScale = new Vector3(r * 0.9f * s, h * 0.95f, r * 0.75f * s);
+                rock.GetComponent<MeshRenderer>().sharedMaterial = material;
+                Vector3 outward = rock.transform.position - (axisPoint + up * Vector3.Dot(rock.transform.position - axisPoint, up));
+                LaunchHalf(rock, outward + up * 0.35f);
+            }
+        }
+        foreach (var spire in spires)
+        {
+            spire.SetParent(PropsRoot, true);
+            LaunchHalf(spire.gameObject, up);
+        }
+        babel.gameObject.SetActive(false);
     }
 
     /// <summary>무중력이 되어 모두 우주로 떠오른다.</summary>
@@ -1079,6 +1233,14 @@ public class CubeWorld : MonoBehaviour
         foreach (var (wall, _, _) in walls) wall.enabled = true;
         foreach (var (pane, _, _) in panes) pane.SetActive(true);
         foreach (var (bar, _, _, _) in frameBars) bar.SetActive(true);
+        if (groundShattered)
+        {
+            dirt.gameObject.SetActive(true);
+            grass.gameObject.SetActive(true);
+            dirtBand.gameObject.SetActive(true);
+            foreach (var (t, _, _, _) in decorations) if (t) t.gameObject.SetActive(true);
+            groundShattered = false;
+        }
         SunFallen = false;
         Exploded = false;
         Escaping = false;
