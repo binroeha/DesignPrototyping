@@ -306,9 +306,9 @@ export function CubeWorldSection({
               </ol>
               <p className="t-caption card-meta">
                 {era === 0
-                  ? '나무가 뽑히면 일어난 인간이 가서 만져야 치워져요. 다 치우면 세상이 커지고 나무집을 지어요'
+                  ? `${world?.minTilt ?? 10}° 기울이면 나무가 뽑혀요. 일어난 인간이 가서 만져야 치워지고, 다 치우면 세상이 커지고 나무집을 지어요`
                   : era < 5
-                    ? `${world?.minTilt ?? 0}° 이상 기울여야 ${ERA_SUBJECTS[era]} 무너져요. 인간들이 잔해를 다 치우면 세상이 15% 커지고 더 튼튼한 건물을 지어요`
+                    ? `${world?.minTilt ?? 0}° 기울이면 ${ERA_SUBJECTS[era]} 바로 무너져요. 인간들이 잔해를 다 치우면 세상이 15% 커지고 더 튼튼한 건물을 지어요`
                     : era === 5
                       ? world?.sunFallen
                         ? '태양이 떨어졌어요. 세상을 붙잡던 틀이 터지려 해요…'

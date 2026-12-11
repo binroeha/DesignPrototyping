@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// 땅에 박혀 있는 나무나 건물. 세계가 너무 많이 기울거나 세게 흔들리면 뿌리째 뽑혀 굴러다닌다.
 /// 박혀 있는 동안에는 세계(키네마틱 몸체)의 일부라서 함께 돈다.
-/// minTilt가 0보다 크면 건물: 그 각도 이상 기울어야만 무너질 수 있다 (흔들수록 빨리 무너진다).
+/// minTilt가 0보다 크면 건물: 그 각도에 닿는 즉시 무너진다. 나무는 uprootTilt(10°)에서 뽑힌다.
 /// </summary>
 public class Uprootable : MonoBehaviour
 {
@@ -30,12 +30,8 @@ public class Uprootable : MonoBehaviour
 
         if (minTilt > 0f)
         {
-            if (world.TiltAngle < minTilt) return;
-            // 최소 기울기를 넘으면 1~2초 안에 무너진다. 더 기울이거나 흔들면 더 빨리.
-            float chance = 0.01f + (world.TiltAngle - minTilt) * 0.0015f;
-            if (world.Quaking) chance += 0.03f;
-            if (world.AngularSpeed > 90f) chance += 0.03f;
-            if (Random.value < chance) Uproot();
+            // 정해진 각도에 닿는 즉시 무너진다.
+            if (world.TiltAngle >= minTilt) Uproot();
             return;
         }
 

@@ -860,7 +860,7 @@ public class CubeWorld : MonoBehaviour
         canopyCollider.radius = canopyRadius;
 
         var uprootable = go.AddComponent<Uprootable>();
-        uprootable.uprootTilt = Random.Range(45f, 85f);
+        uprootable.uprootTilt = Civilization.TreeTilt;
         uprootable.mass = 2f + height;
         trees.Add(uprootable);
     }
@@ -1091,14 +1091,15 @@ public class CubeWorld : MonoBehaviour
         outward.Normalize();
         if (flingNext)
         {
-            var flyer = Launch(go, (outward * Random.Range(7f, 12f) + Random.insideUnitSphere * 2f) * k, Random.insideUnitSphere * 6f);
+            var flyer = Launch(go, (outward * Random.Range(10f, 17f) + Random.insideUnitSphere * 3f) * k, Random.insideUnitSphere * 9f);
             flyer.drag = 0.05f;
         }
         else
         {
-            var flyer = Launch(go, (outward * Random.Range(0.5f, 1.4f) + Random.insideUnitSphere * 0.35f) * k, Random.insideUnitSphere * 2.5f);
-            flyer.drag = 0.8f;
-            flyer.spinDrag = 0.25f;
+            // 처음엔 세게 터져 나가다가 원래 상자 크기 안팎까지 퍼진 뒤 천천히 멈춘다.
+            var flyer = Launch(go, (outward * Random.Range(3.2f, 6f) + Random.insideUnitSphere * 1.2f) * k, Random.insideUnitSphere * 5f);
+            flyer.drag = 1.1f;
+            flyer.spinDrag = 0.35f;
             flyer.life = 0f;
         }
     }
@@ -1112,7 +1113,8 @@ public class CubeWorld : MonoBehaviour
         float dirtTop = GroundTop - 0.22f;
         float dirtHeight = dirtTop + Half;
         float grassHeight = GroundTop - dirtTop;
-        const int n = 6;
+        const int n = 8;
+        Vector3 up = WorldUp;
         float cell = Size / n;
         for (int i = 0; i < n; i++)
         {
@@ -1125,9 +1127,16 @@ public class CubeWorld : MonoBehaviour
                 chunk.SetPositionAndRotation(WorldRoot.TransformPoint(new Vector3(x, (-Half + GroundTop) / 2f, z)), WorldRoot.rotation);
                 float w = cell * Random.Range(0.86f, 0.97f);
                 float h = dirtHeight * Random.Range(0.75f, 1f);
-                ChunkPart(chunk, new Vector3(0f, (dirtHeight - h) / 2f - grassHeight / 2f, 0f), new Vector3(w, h, w), dirtMat);
+                ChunkPart(chunk, new Vector3(0f, (dirtHeight - h) / 2f - grassHeight / 2f, 0f), new Vector3(w, h * 0.45f, w), dirtMat);
                 ChunkPart(chunk, new Vector3(0f, (dirtHeight + grassHeight) / 2f - grassHeight / 2f, 0f), new Vector3(w, grassHeight, w), grassMat);
-                LaunchHalf(chunk.gameObject, chunk.position - center);
+                LaunchHalf(chunk.gameObject, (chunk.position - center).normalized + up * 0.8f);
+
+                // 아래쪽 흙덩이는 따로 떨어져 나간다.
+                var lower = new GameObject("GroundChunk").transform;
+                lower.SetParent(PropsRoot, false);
+                lower.SetPositionAndRotation(chunk.TransformPoint(new Vector3(0f, (dirtHeight - h) / 2f - grassHeight / 2f - h * 0.5f, 0f)), Random.rotation);
+                ChunkPart(lower, Vector3.zero, new Vector3(w * Random.Range(0.7f, 0.95f), h * 0.5f, w * Random.Range(0.7f, 0.95f)), dirtMat);
+                LaunchHalf(lower.gameObject, (lower.position - center).normalized + up * 0.3f);
             }
         }
         dirt.gameObject.SetActive(false);
@@ -1141,11 +1150,49 @@ public class CubeWorld : MonoBehaviour
         foreach (Transform child in rootedRoot) if (child != babel) rooted.Add(child);
         foreach (var t in rooted)
         {
+            if (t.name == "GridLine" || t.name.StartsWith("Road"))
+            {
+                ShatterStrip(t, center, up);
+                continue;
+            }
             foreach (var body in t.GetComponentsInChildren<Rigidbody>()) body.isKinematic = true;
             foreach (var col in t.GetComponentsInChildren<Collider>()) col.enabled = false;
             t.SetParent(PropsRoot, true);
             LaunchHalf(t.gameObject, t.position - center);
         }
+    }
+
+    /// <summary>
+    /// 길·네온 격자처럼 바닥에 길게 깔린 것: 길쭉한 조각은 짧게 끊어서 하나하나 날린다
+    /// (통째로 날아가면 긴 막대가 떠다녀 어색하다).
+    /// </summary>
+    void ShatterStrip(Transform strip, Vector3 center, Vector3 up)
+    {
+        float seg = Mathf.Max(0.3f, Size / 14f);
+        foreach (var r in strip.GetComponentsInChildren<MeshRenderer>())
+        {
+            Transform src = r.transform;
+            Vector3 size = src.lossyScale;
+            int axis = size.x >= size.y && size.x >= size.z ? 0 : size.z >= size.y ? 2 : 1;
+            float length = size[axis];
+            int pieces = Mathf.Clamp(Mathf.CeilToInt(length / seg), 1, 24);
+            Vector3 dir = src.rotation * (axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward);
+            for (int i = 0; i < pieces; i++)
+            {
+                var piece = Instantiate(r.gameObject, PropsRoot);
+                piece.name = "StripPiece";
+                foreach (Transform child in piece.transform) Destroy(child.gameObject);
+                var col = piece.GetComponent<Collider>();
+                if (col) Destroy(col);
+                float offset = -length / 2f + length / pieces * (i + 0.5f);
+                piece.transform.SetPositionAndRotation(src.position + dir * offset, src.rotation);
+                Vector3 s = size;
+                s[axis] = length / pieces * Random.Range(0.7f, 0.92f);
+                piece.transform.localScale = s;
+                LaunchHalf(piece, (piece.transform.position - center).normalized + up * 0.8f);
+            }
+        }
+        Destroy(strip.gameObject);
     }
 
     void ChunkPart(Transform parent, Vector3 localPosition, Vector3 size, Material material)
@@ -1175,11 +1222,13 @@ public class CubeWorld : MonoBehaviour
             float r = body.localScale.x / 2f;
             float h = body.localScale.y * 2f;
             var material = body.GetComponent<MeshRenderer>().sharedMaterial;
-            int pieces = Mathf.Clamp(Mathf.RoundToInt(r * 4f), 3, 7);
-            for (int k = 0; k < pieces; k++)
+            int pieces = Mathf.Clamp(Mathf.RoundToInt(r * 7f), 5, 10);
+            for (int k = 0; k < pieces * 2; k++)
             {
-                float a = (k + Random.Range(-0.2f, 0.2f)) / pieces * Mathf.PI * 2f;
-                Vector3 local = new Vector3(Mathf.Cos(a) * r * 0.55f, h / 2f, Mathf.Sin(a) * r * 0.55f);
+                // 층 하나를 위아래 두 줄, 둘레 여러 조각으로 쪼갠다.
+                int row = k / pieces;
+                float a = (k % pieces + Random.Range(-0.2f, 0.2f)) / pieces * Mathf.PI * 2f;
+                Vector3 local = new Vector3(Mathf.Cos(a) * r * 0.6f, h * (row == 0 ? 0.25f : 0.75f), Mathf.Sin(a) * r * 0.6f);
                 var rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 rock.name = "BabelChunk";
                 Destroy(rock.GetComponent<Collider>());
@@ -1188,10 +1237,10 @@ public class CubeWorld : MonoBehaviour
                     tier.TransformPoint(local),
                     babel.rotation * Quaternion.Euler(Random.Range(-12f, 12f), -a * Mathf.Rad2Deg, Random.Range(-12f, 12f)));
                 float s = Random.Range(0.8f, 1.1f);
-                rock.transform.localScale = new Vector3(r * 0.9f * s, h * 0.95f, r * 0.75f * s);
+                rock.transform.localScale = new Vector3(r * 0.55f * s, h * 0.48f, r * 0.5f * s);
                 rock.GetComponent<MeshRenderer>().sharedMaterial = material;
                 Vector3 outward = rock.transform.position - (axisPoint + up * Vector3.Dot(rock.transform.position - axisPoint, up));
-                LaunchHalf(rock, outward + up * 0.35f);
+                LaunchHalf(rock, outward.normalized + up * Random.Range(0.2f, 0.7f));
             }
         }
         foreach (var spire in spires)

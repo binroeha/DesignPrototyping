@@ -332,7 +332,8 @@ export function SunSwingScene() {
     }
 
     // 햇님: 상자 윗면 가로대에 줄로 매달려 상자 안에 들어간다.
-    const SUN_Y = 172
+    // 상자(아래 테두리 y 92 ~ 위 테두리 y 242)의 정중앙
+    const SUN_Y = 167
     const SUN_SCALE = 0.78
     const sunGroup = new THREE.Group()
     sunGroup.position.set(0, SUN_Y, 0)
@@ -344,10 +345,6 @@ export function SunSwingScene() {
     const sunCore = new THREE.Mesh(new THREE.SphereGeometry(56, 48, 32), sunMaterial)
     sunCore.castShadow = true
     sunBody.add(sunCore)
-    const haloMaterial = new THREE.MeshStandardMaterial({ color: 0x99d1fa, emissive: 0x336ca5, emissiveIntensity: 0.25, roughness: 0.3, metalness: 0.2 })
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(76, 2.4, 12, 96), haloMaterial)
-    halo.rotation.set(0.35, 0, -0.32)
-    sunBody.add(halo)
     // 햇살 조각: 몸체 둘레의 작은 삼각뿔
     const rayMaterial = new THREE.MeshStandardMaterial({ color: 0xffb02e, emissive: 0xff8a1f, emissiveIntensity: 0.08, roughness: 0.5, envMapIntensity: 0.4, toneMapped: false })
     const rays = new THREE.Group()
@@ -499,21 +496,18 @@ export function SunSwingScene() {
       const frameReady = smoothstep(range(p, 0.08, 0.22))
       frameHardware.scale.setScalar(Math.max(0.001, frameReady))
 
-      // 햇님 장착: 위에서 떨어지며 튕기듯 커짐
+      // 햇님 장착: 상자 정중앙의 한 점에서 통통 튀듯 커지며 생겨난다
       const sunIn = range(p, 0.46, 0.12)
       const sunScale = Math.max(0.001, easeOutBack(sunIn))
       sunGroup.scale.setScalar(sunScale)
-      sunGroup.position.y = SUN_Y + 300 * (1 - smoothstep(sunIn))
-      sunGroup.rotation.y = (1 - smoothstep(sunIn)) * Math.PI * 2
+      sunGroup.rotation.y = (1 - smoothstep(sunIn)) * Math.PI
       ropes.scale.set(1, Math.max(0.001, smoothstep(range(p, 0.54, 0.05))), 1)
       ropes.position.y = (1 - ropes.scale.y) * ropeTop
-      halo.rotation.z = -0.32 + (reduced ? 0 : elapsed * 0.35)
       rays.rotation.z = reduced ? 0 : elapsed * 0.25
 
       const light = smoothstep(range(p, LIGHT_AT, 0.12))
       sunMaterial.emissiveIntensity = 0.08 + light * 0.5
       rayMaterial.emissiveIntensity = 0.08 + light * 0.45
-      haloMaterial.emissiveIntensity = 0.25 + light * 0.6
       sunGlowMaterial.opacity = light * 0.6 * Math.min(1, sunScale)
       sunLight.intensity = light * 1.6
 

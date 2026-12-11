@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// 인류의 진화.
-/// 나무가 모두 뽑히면 → 나무집(15°) → 중세 건물(30°) → 아파트(45°) → 사이버펑크 빌딩(60°)
+/// 나무(10°) → 나무집(20°) → 중세 건물(30°) → 아파트(40°) → 사이버펑크 빌딩(50°): 그 각도에 닿는 즉시 무너진다
 /// 무너진 나무·건물은 일어선 인간이 걸어가 손을 대야 치워진다. 모두 무너지고 모두 치워지면
 /// 세상이 15% 커지고, 더 튼튼한 다음 시대 건물이 지어진다.
 /// 사이버펑크 빌딩마저 무너지면 바벨탑을 쌓고, 모든 인간이 탑에 들어가면 태양을 떨어뜨린다.
@@ -17,7 +17,8 @@ public class Civilization : MonoBehaviour
 {
     public enum Era { Trees = 0, Wood = 1, Medieval = 2, Apartment = 3, Cyber = 4, Babel = 5, Escape = 6 }
 
-    static readonly float[] MinTilt = { 0f, 15f, 30f, 45f, 60f };
+    static readonly float[] MinTilt = { TreeTilt, 20f, 30f, 40f, 50f };
+    public const float TreeTilt = 10f;
     static readonly float[] Footprint = { 0f, 0.65f, 0.85f, 0.75f, 0.8f };
 
     public Era Current { get; private set; } = Era.Trees;
