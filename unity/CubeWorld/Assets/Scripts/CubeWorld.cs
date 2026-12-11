@@ -257,7 +257,7 @@ public class CubeWorld : MonoBehaviour
         for (int i = 0; i < rocks.Count; i++)
         {
             var rock = rocks[i];
-            if (!rock) continue;
+            if (!rock || !rock.gameObject.activeInHierarchy) continue;
             if (i % 2 == 0) FlyAway(rock, up, 0.25f, 0.6f, 4f);
             else Hover(rock);
         }
@@ -266,31 +266,49 @@ public class CubeWorld : MonoBehaviour
     void FlyAway(Rigidbody body, Vector3 up, float lift, float push, float maxSpeed)
     {
         Vector3 outward = body.position - WorldRoot.position;
+        if (outward.sqrMagnitude > FarAway * FarAway)
+        {
+            body.gameObject.SetActive(false);   // 화면 밖으로 멀리 나가면 끈다
+            return;
+        }
         outward = outward.sqrMagnitude < 0.0001f ? Random.onUnitSphere : outward.normalized;
         body.AddForce(up * lift + outward * push, ForceMode.Acceleration);
         if (body.linearVelocity.magnitude > maxSpeed) body.linearVelocity = body.linearVelocity.normalized * maxSpeed;
     }
 
-    readonly HashSet<Rigidbody> hoverKicked = new();
+    /// <summary>폭발 잔해·인간이 이만큼 멀어지면 지운다 (화면 밖).</summary>
+    static float FarAway => Half * 7f;
+    /// <summary>폭발에 튕겨 나간 인간·바위가 끝까지 유지하는 바깥쪽 흐름 속도</summary>
+    readonly Dictionary<Rigidbody, float> hoverCruise = new();
 
     /// <summary>
-    /// 처음 한 번은 폭발에 밀려 사방으로 튕겨 나가고, 그 뒤엔 차차 느려져
-    /// 터진 잔해들 사이(원래 상자 크기의 1.6배 안)에서 천천히 떠다닌다.
+    /// 처음 한 번은 폭발에 밀려 사방으로 튕겨 나가고, 차차 느려지되 저마다 다른 속도로
+    /// 계속 바깥으로 흘러가다 화면 밖으로 멀어지면 사라진다.
     /// </summary>
     void Hover(Rigidbody body)
     {
         Vector3 offset = body.position - WorldRoot.position;
-        if (hoverKicked.Add(body))
+        if (!hoverCruise.TryGetValue(body, out float cruise))
         {
             Vector3 outward = offset.sqrMagnitude < 0.0001f ? Random.onUnitSphere : offset.normalized;
             outward = (outward + Random.insideUnitSphere * 0.5f + WorldUp * 0.3f).normalized;
             body.linearVelocity = outward * Random.Range(3.5f, 6f) * Mathf.Sqrt(Scale);
             body.angularVelocity = Random.insideUnitSphere * 4f;
+            hoverCruise[body] = Random.Range(0.25f, 1.6f) * Mathf.Sqrt(Scale);
             return;
         }
-        float limit = Half * 1.6f;
-        if (offset.magnitude > limit) body.AddForce(-offset.normalized * 0.8f, ForceMode.Acceleration);
-        body.linearVelocity *= Mathf.Exp(-Time.fixedDeltaTime * 0.7f);
+        if (offset.sqrMagnitude > FarAway * FarAway)
+        {
+            body.gameObject.SetActive(false);   // 멀리 가면 끈다 (리셋 때 다시 정리된다)
+            return;
+        }
+        Vector3 v = body.linearVelocity * Mathf.Exp(-Time.fixedDeltaTime * 0.7f);
+        if (v.magnitude < cruise)
+        {
+            Vector3 dir = v.sqrMagnitude > 0.0001f ? v.normalized : offset.normalized;
+            v = dir * cruise;
+        }
+        body.linearVelocity = v;
     }
 
     void Update()
@@ -1087,6 +1105,7 @@ public class CubeWorld : MonoBehaviour
         var flyer = go.AddComponent<Flyer>();
         flyer.velocity = velocity;
         flyer.spin = spin;
+        flyer.maxDistance = FarAway;   // 화면 밖으로 멀리 나가면 지워 자원을 아낀다
         flyers.Add(go);
         return flyer;
     }
@@ -1110,8 +1129,10 @@ public class CubeWorld : MonoBehaviour
         {
             // 처음엔 세게 터져 나가다가 원래 상자 크기 안팎까지 퍼진 뒤 천천히 멈춘다.
             var flyer = Launch(go, (outward * Random.Range(5f, 8.5f) + Random.insideUnitSphere * 1.8f) * k, Random.insideUnitSphere * 6f);
+            // 그 뒤엔 저마다 다른 속도로 천천히 흘러가다 화면 밖으로 사라진다.
             flyer.drag = 1.1f;
             flyer.spinDrag = 0.35f;
+            flyer.cruise = Random.Range(0.25f, 1.6f) * k;
             flyer.life = 0f;
         }
     }
@@ -1305,7 +1326,7 @@ public class CubeWorld : MonoBehaviour
         SunFallen = false;
         Exploded = false;
         Escaping = false;
-        hoverKicked.Clear();
+        hoverCruise.Clear();
     }
 
     /// <summary>혹시라도 큐브 밖으로 빠져나간 물체는 안으로 되돌린다.</summary>

@@ -167,18 +167,32 @@ public class Flyer : MonoBehaviour
     public float drag = 0.15f;
     /// <summary>회전이 줄어드는 정도. 0이면 계속 같은 속도로 돈다.</summary>
     public float spinDrag;
-    /// <summary>이 시간이 지나면 사라진다. 0 이하면 리셋 때까지 남는다.</summary>
+    /// <summary>이 시간이 지나면 사라진다. 0 이하면 시간으로는 사라지지 않는다.</summary>
     public float life = 25f;
+    /// <summary>느려져도 이 속도 밑으로는 줄지 않는다 (계속 바깥으로 흘러간다).</summary>
+    public float cruise;
+    /// <summary>세계 가운데에서 이만큼 멀어지면 지운다 (0이면 안 지움).</summary>
+    public float maxDistance;
     float age;
 
     void Update()
     {
         float dt = Time.deltaTime;
         age += dt;
-        velocity *= Mathf.Exp(-dt * drag);
+        Vector3 slowed = velocity * Mathf.Exp(-dt * drag);
+        float speed = velocity.magnitude;
+        velocity = cruise > 0f && slowed.magnitude < cruise && speed > 0.0001f
+            ? velocity / speed * Mathf.Min(speed, cruise)
+            : slowed;
         if (spinDrag > 0f) spin *= Mathf.Exp(-dt * spinDrag);
         transform.position += velocity * dt;
         transform.Rotate(spin * Mathf.Rad2Deg * dt, Space.World);
-        if (life > 0f && age > life) Destroy(gameObject);
+        if (life > 0f && age > life) { Destroy(gameObject); return; }
+        if (maxDistance > 0f)
+        {
+            var world = CubeWorld.Instance;
+            if (world != null && (transform.position - world.WorldRoot.position).sqrMagnitude > maxDistance * maxDistance)
+                Destroy(gameObject);
+        }
     }
 }
