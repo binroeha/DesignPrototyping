@@ -5,7 +5,9 @@ import { ANIM_END } from '../lib/sunScroll'
 
 /*
  * 스크롤 진행도(0→1)에 따라
- *   프로파일이 회전하며 날아와 A자 프레임 조립 → 상자 조립 → 전자부 연결 → 점등 → 상자가 흔들림 → 끝에서 멈춤
+ *   프로파일이 회전하며 날아와 A자 프레임 조립 → 상자 조립 → 햇님 장착 → 점등 → 끝에서 멈춤
+ *   상자는 조립되는 동안 점점 크게 흔들리다가, 점등부터 잦아들어 멈춘다.
+ *   조립이 중간쯤 오면 상자 속 세계의 체스말 인간들이 걸어와 램프 둘레에 모인다.
  * 블루 아카이브 전환 연출처럼 가장자리의 파스텔 도형이 회전·확대되며 흩어진다.
  */
 
@@ -23,11 +25,12 @@ const STEPS = [
   { at: 0, label: '부품 도착' },
   { at: 0.18, label: '프레임 조립' },
   { at: 0.3, label: '상자 조립' },
-  { at: 0.48, label: '전자부 연결' },
+  { at: 0.46, label: '햇님 장착' },
   { at: 0.6, label: '점등' },
-  { at: 0.7, label: '흔들흔들' },
   { at: 0.93, label: '정지' },
 ]
+const LIGHT_AT = 0.6
+const STOP_AT = 0.93
 
 // 원본 전환 도형 배치(.p_ef01~08)를 크기만 줄여 가장자리에 둔다.
 const SHAPES = [
@@ -48,6 +51,13 @@ const clamp01 = (value: number) => THREE.MathUtils.clamp(value, 0, 1)
 const smoothstep = (value: number) => {
   const t = clamp01(value)
   return t * t * (3 - 2 * t)
+}
+// 원본 로딩 화면 이징 cubic-bezier(.5,.25,.51,1.4)처럼 살짝 튕기는 등장
+const easeOutBack = (value: number) => {
+  const t = clamp01(value)
+  const c1 = 1.70158
+  const c3 = c1 + 1
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2)
 }
 const range = (value: number, start: number, length: number) => (value - start) / length
 
@@ -153,10 +163,7 @@ export function SunSwingScene() {
     const profileMaterial = new THREE.MeshStandardMaterial({ color: 0xa9b5c1, metalness: 1, roughness: 0.3, envMapIntensity: 1 })
     const bracketMaterial = new THREE.MeshStandardMaterial({ color: 0x8794a2, metalness: 0.85, roughness: 0.45 })
     const coverMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.05, roughness: 0.4 })
-    const boardMaterial = new THREE.MeshStandardMaterial({ color: 0x336ca5, metalness: 0.1, roughness: 0.5 })
-    const boardPartMaterial = new THREE.MeshStandardMaterial({ color: 0x1d2a3a, metalness: 0.3, roughness: 0.45 })
-    const pinMaterial = new THREE.MeshStandardMaterial({ color: 0xd7ae68, metalness: 0.86, roughness: 0.28 })
-    const cableMaterial = new THREE.MeshStandardMaterial({ color: 0x00365c, metalness: 0, roughness: 0.55, envMapIntensity: 0.25 })
+    const ropeMaterial = new THREE.MeshStandardMaterial({ color: 0x99d1fa, metalness: 0.1, roughness: 0.5 })
 
     // 스튜디오 반사 환경
     const studio = new THREE.Scene()
@@ -206,7 +213,7 @@ export function SunSwingScene() {
 
     // ---------- 모델 ----------
     // 실제 제품: 2020 알루미늄 프로파일 A자 그네 프레임 + 가운데에 매달린 상자(케이지).
-    // 상자 안에 아두이노·브레드보드(센서, 블루투스), 상자 윗면 안쪽에 LED 스트립, 바닥 앞에 9V 배터리.
+    // 상자 안에는 햇님이 매달려 있다. (전자부·배선은 보여 주지 않는다)
     const random = seededRandom(20261211)
     const model = new THREE.Group()
     scene.add(model)
@@ -214,10 +221,6 @@ export function SunSwingScene() {
     const profileShape = profile2020Shape()
     const blackMaterial = new THREE.MeshStandardMaterial({ color: 0x1d2025, metalness: 0.2, roughness: 0.55 })
     const domeMaterial = new THREE.MeshStandardMaterial({ color: 0x9a9fa6, metalness: 0.1, roughness: 0.6 })
-    const breadboardMaterial = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, metalness: 0, roughness: 0.7 })
-    const plateMaterial = new THREE.MeshStandardMaterial({ color: 0xe9f3fb, metalness: 0, roughness: 0.15, transparent: true, opacity: 0.35 })
-    const batteryMaterial = new THREE.MeshStandardMaterial({ color: 0xe1452f, metalness: 0.2, roughness: 0.45 })
-    const silverMaterial = new THREE.MeshStandardMaterial({ color: 0xd8dde3, metalness: 0.9, roughness: 0.3 })
 
     // 그네: 윗보(0, PIVOT_Y, 0)를 축으로 상자가 앞뒤(x축 회전)로 흔들린다.
     const PIVOT_Y = 410
@@ -329,122 +332,95 @@ export function SunSwingScene() {
       }
     }
 
-    // 상자 하드웨어: 바닥 아크릴판, 모서리 브래킷
-    const swingHardware = new THREE.Group()
-    swing.add(swingHardware)
-    addBox(swingHardware, [CAGE_X * 2, 3, CAGE_Z * 2], [0, 103.5, 0], plateMaterial).castShadow = false
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) addBox(swingHardware, [14, 4, 14], [sx * (CAGE_X - 14), 104, sz * (CAGE_Z - 14)], bracketMaterial)
-
-    // 상자 안 전자부: 왼쪽 벽에 세운 아두이노, 바닥의 브레드보드(MPU6050, 블루투스 모듈)
-    const electronicsGroup = new THREE.Group()
-    swing.add(electronicsGroup)
-    const arduinoX = -CAGE_X + 12
-    addBox(electronicsGroup, [1.6, 53.4, 68.6], [arduinoX, 165, 0], boardMaterial)
-    addBox(electronicsGroup, [5, 13, 35], [arduinoX + 3, 160, -4], boardPartMaterial)
-    addBox(electronicsGroup, [11, 12, 16], [arduinoX + 6, 180, -27], silverMaterial)
-    addBox(electronicsGroup, [11, 10, 14], [arduinoX + 6, 146, 28], blackMaterial)
-    for (let pin = 0; pin < 9; pin += 1) {
-      addBox(electronicsGroup, [8, 2, 2], [arduinoX + 4, 189, -27 + pin * 6.8], pinMaterial)
-      addBox(electronicsGroup, [8, 2, 2], [arduinoX + 4, 141, -20 + pin * 6.8], pinMaterial)
+    // 햇님: 상자 윗면 가로대에 줄로 매달려 상자 안에 들어간다.
+    const SUN_Y = 172
+    const SUN_SCALE = 0.78
+    const sunGroup = new THREE.Group()
+    sunGroup.position.set(0, SUN_Y, 0)
+    swing.add(sunGroup)
+    const sunBody = new THREE.Group()
+    sunBody.scale.setScalar(SUN_SCALE)
+    sunGroup.add(sunBody)
+    const sunMaterial = new THREE.MeshStandardMaterial({ color: 0xffbf3a, emissive: 0xff8a1f, emissiveIntensity: 0.08, roughness: 0.5, metalness: 0, envMapIntensity: 0.4, toneMapped: false })
+    const sunCore = new THREE.Mesh(new THREE.SphereGeometry(56, 48, 32), sunMaterial)
+    sunCore.castShadow = true
+    sunBody.add(sunCore)
+    const haloMaterial = new THREE.MeshStandardMaterial({ color: 0x99d1fa, emissive: 0x336ca5, emissiveIntensity: 0.25, roughness: 0.3, metalness: 0.2 })
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(76, 2.4, 12, 96), haloMaterial)
+    halo.rotation.set(0.35, 0, -0.32)
+    sunBody.add(halo)
+    // 햇살 조각: 몸체 둘레의 작은 삼각뿔
+    const rayMaterial = new THREE.MeshStandardMaterial({ color: 0xffb02e, emissive: 0xff8a1f, emissiveIntensity: 0.08, roughness: 0.5, envMapIntensity: 0.4, toneMapped: false })
+    const rays = new THREE.Group()
+    sunBody.add(rays)
+    const RAY_COUNT = 12
+    for (let index = 0; index < RAY_COUNT; index += 1) {
+      const angle = (index / RAY_COUNT) * Math.PI * 2
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(7, 16, 4), rayMaterial)
+      ray.position.set(Math.cos(angle) * 66, Math.sin(angle) * 66, 0)
+      ray.rotation.z = angle - Math.PI / 2
+      ray.castShadow = true
+      rays.add(ray)
     }
-    addBox(electronicsGroup, [82, 9, 54], [12, 109.5, 0], breadboardMaterial)
-    addBox(electronicsGroup, [21, 1.6, 16], [-6, 115, 12], boardMaterial)
-    addBox(electronicsGroup, [37.6, 1.6, 16.6], [30, 115, -12], boardMaterial)
-    addBox(electronicsGroup, [8, 3, 8], [-6, 117, 12], boardPartMaterial)
-    registerPart(electronicsGroup, new THREE.Vector3(-260, 420, 160), 0.36, 0.12)
-
-    // LED 스트립: 상자 윗면 안쪽을 한 바퀴 두른다.
-    const ledGroup = new THREE.Group()
-    swing.add(ledGroup)
-    const LED_Y = 231
-    const LED_X = CAGE_X - 10
-    const LED_Z = CAGE_Z - 10
-    addBox(ledGroup, [LED_X * 2, 1.2, 10], [0, LED_Y + 1, LED_Z], bracketMaterial)
-    addBox(ledGroup, [LED_X * 2, 1.2, 10], [0, LED_Y + 1, -LED_Z], bracketMaterial)
-    addBox(ledGroup, [10, 1.2, LED_Z * 2], [LED_X, LED_Y + 1, 0], bracketMaterial)
-    addBox(ledGroup, [10, 1.2, LED_Z * 2], [-LED_X, LED_Y + 1, 0], bracketMaterial)
-    const ledGlowTexture = createGlowTexture('rgba(255,255,255,1)', 'rgba(255,214,150,0.6)')
-    const ledEntries: { material: THREE.MeshStandardMaterial; glow: THREE.SpriteMaterial }[] = []
-    const ledCount = 60
-    for (let index = 0; index < ledCount; index += 1) {
-      const t = (index % 15) / 15
-      const position: [number, number, number] =
-        index < 15 ? [-LED_X + t * LED_X * 2, LED_Y, LED_Z]
-          : index < 30 ? [LED_X, LED_Y, LED_Z - t * LED_Z * 2]
-            : index < 45 ? [LED_X - t * LED_X * 2, LED_Y, -LED_Z]
-              : [-LED_X, LED_Y, -LED_Z + t * LED_Z * 2]
-      const material = new THREE.MeshStandardMaterial({ color: 0xfff0d7, emissive: 0xffa53a, emissiveIntensity: 0.05, roughness: 0.26, metalness: 0.05 })
-      addBox(ledGroup, [4.2, 1.5, 4.2], position, material)
-      const glow = new THREE.SpriteMaterial({ map: ledGlowTexture, color: 0xffc16a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
-      const sprite = new THREE.Sprite(glow)
-      sprite.position.set(position[0], position[1] - 2, position[2])
-      sprite.scale.set(18, 18, 1)
-      ledGroup.add(sprite)
-      ledEntries.push({ material, glow })
+    // 매달기 줄 (윗면 가로대 → 햇님 정수리)
+    const sunTop = SUN_Y + 56 * SUN_SCALE
+    const ropeTop = 252
+    const ropes = new THREE.Group()
+    swing.add(ropes)
+    for (const x of [-18, 18]) {
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, ropeTop - sunTop + 4, 8), ropeMaterial)
+      rope.position.set(x, (ropeTop + sunTop) / 2, 0)
+      ropes.add(rope)
     }
-    registerPart(ledGroup, new THREE.Vector3(0, 260, 120), 0.42, 0.12)
+    const sunGlowTexture = createGlowTexture('rgba(255,236,190,0.95)', 'rgba(255,190,90,0.42)')
+    const sunGlowMaterial = new THREE.SpriteMaterial({ map: sunGlowTexture, transparent: true, opacity: 0, depthWrite: false })
+    const sunGlow = new THREE.Sprite(sunGlowMaterial)
+    sunGlow.scale.set(280, 280, 1)
+    sunGlow.position.set(0, SUN_Y, 0)
+    swing.add(sunGlow)
+    const sunLight = new THREE.PointLight(0xffb347, 0, 700, 1.2)
+    sunLight.position.set(0, SUN_Y, 0)
+    swing.add(sunLight)
 
-    // 점등하면 상자 안이 따뜻하게 밝아진다.
-    const CAGE_CENTER_Y = 175
-    const cageGlowTexture = createGlowTexture('rgba(255,236,190,0.95)', 'rgba(255,190,90,0.42)')
-    const cageGlowMaterial = new THREE.SpriteMaterial({ map: cageGlowTexture, transparent: true, opacity: 0, depthWrite: false })
-    const cageGlow = new THREE.Sprite(cageGlowMaterial)
-    cageGlow.scale.set(190, 190, 1)
-    cageGlow.position.set(0, CAGE_CENTER_Y, 0)
-    swing.add(cageGlow)
-    const cageLight = new THREE.PointLight(0xffb347, 0, 700, 1.2)
-    cageLight.position.set(0, LED_Y - 20, 0)
-    swing.add(cageLight)
-
-    // 배선 (아두이노 → 브레드보드, 아두이노 → LED 스트립)
-    const wireColors = [0xfd8da2, 0x336ca5, 0xf3cb69]
-    const wirePaths = [
-      [[arduinoX + 4, 189, 10], [-50, 175, 22], [-25, 130, 20], [-6, 118, 14]],
-      [[arduinoX + 4, 141, -6], [-45, 128, -14], [5, 118, -12], [16, 116, -12]],
-      [[arduinoX + 4, 189, 20], [-62, 215, 40], [-45, 228, LED_Z], [0, LED_Y + 2, LED_Z]],
-    ]
-    const wires = wirePaths.map((points, index) => {
-      const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...(point as [number, number, number]))))
-      const geometry = new THREE.BufferGeometry().setFromPoints(curve.getPoints(96))
-      geometry.setDrawRange(0, 0)
-      const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: wireColors[index] }))
-      line.frustumCulled = false
-      swing.add(line)
-      return { line, pointCount: 97 }
-    })
-
-    // 9V 배터리 상자: 프레임 앞 바닥. 케이블은 흔들리는 아두이노 전원 잭까지 이어진다.
-    const battery = new THREE.Group()
-    battery.position.set(-118, 11, 222)
-    battery.rotation.y = 0.35
-    model.add(battery)
-    addBox(battery, [34, 20, 60], [0, 0, 0], blackMaterial)
-    addBox(battery, [26, 2, 44], [0, 10.5, 2], batteryMaterial)
-    registerPart(battery, new THREE.Vector3(-220, 260, 240), 0.4, 0.12)
-    const batteryOut = new THREE.Vector3(-128, 12, 190)
-    const jackLocal = new THREE.Vector3(arduinoX + 6, 146, 36)
-    const cableMesh = new THREE.Mesh(new THREE.BufferGeometry(), cableMaterial)
-    cableMesh.castShadow = true
-    cableMesh.frustumCulled = false
-    model.add(cableMesh)
-    const jackWorld = new THREE.Vector3()
-    const updateCable = (reveal: number) => {
-      swingPivot.updateMatrixWorld(true)
-      jackWorld.copy(jackLocal)
-      swing.localToWorld(jackWorld)
-      model.worldToLocal(jackWorld)
-      const curve = new THREE.CatmullRomCurve3([
-        jackWorld.clone(),
-        jackWorld.clone().add(new THREE.Vector3(0, -18, 24)),
-        new THREE.Vector3(-110, 60, 150),
-        new THREE.Vector3(-122, 8, 172),
-        batteryOut,
-      ])
-      cableMesh.geometry.dispose()
-      const geometry = new THREE.TubeGeometry(curve, 60, 2.6, 8, false)
-      const indexCount = geometry.index?.count ?? 0
-      geometry.setDrawRange(0, Math.floor((indexCount * reveal) / 6) * 6)
-      cableMesh.geometry = geometry
+    // 체스말 인간들: 상자 속 세계의 인간과 같은 모양. 조립 중간부터 걸어와 램프 둘레에 모인다.
+    const pawnProfile = [
+      [0, 0], [17, 0], [17, 4], [13, 6], [10, 9], [7, 14], [5.5, 24], [9.5, 27], [9.5, 30], [0, 30],
+    ].map(([x, y]) => new THREE.Vector2(x, y))
+    const pawnBodyGeometry = new THREE.LatheGeometry(pawnProfile, 24)
+    const pawnHeadGeometry = new THREE.SphereGeometry(8.5, 20, 14)
+    const PAWN_COLORS = [0x3d4fa8, 0xd9853b, 0xc0504d, 0x4f9fd6, 0x7a5bb5, 0xe2b13c, 0x3f8f6b, 0xe07a9a]
+    const pawnMaterials = PAWN_COLORS.map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0, envMapIntensity: 0.35 }))
+    type Pawn = { object: THREE.Group; from: THREE.Vector3; to: THREE.Vector3; start: number; seed: number }
+    const pawns: Pawn[] = []
+    const PAWN_COUNT = 14
+    // 카메라 쪽(앞 오른쪽)은 비워 두어 램프를 가리지 않게 한다.
+    const CAMERA_SIDE = 0.8
+    for (let index = 0; index < PAWN_COUNT; index += 1) {
+      let angle = 0
+      for (let tries = 0; tries < 20; tries += 1) {
+        angle = (index / PAWN_COUNT) * Math.PI * 2 + (random() - 0.5) * 0.5
+        const gap = Math.abs(Math.atan2(Math.sin(angle - CAMERA_SIDE), Math.cos(angle - CAMERA_SIDE)))
+        if (gap > 0.75) break
+        angle += 1.2
+      }
+      const radius = 255 + random() * 75
+      const to = new THREE.Vector3(Math.sin(angle) * radius, 0, Math.cos(angle) * radius)
+      const far = 950 + random() * 350
+      const from = new THREE.Vector3(Math.sin(angle) * far, 0, Math.cos(angle) * far)
+      const object = new THREE.Group()
+      const material = pawnMaterials[index % pawnMaterials.length]
+      const body = new THREE.Mesh(pawnBodyGeometry, material)
+      body.castShadow = true
+      object.add(body)
+      const head = new THREE.Mesh(pawnHeadGeometry, material)
+      head.position.y = 37
+      head.castShadow = true
+      object.add(head)
+      object.scale.setScalar(0.9 + random() * 0.25)
+      object.position.copy(from)
+      object.visible = false
+      model.add(object)
+      pawns.push({ object, from, to, start: 0.3 + random() * 0.12, seed: random() * Math.PI * 2 })
     }
 
     // ---------- 스크롤 / 애니메이션 ----------
@@ -469,8 +445,7 @@ export function SunSwingScene() {
     let previousPointerY = 0
     let lastStep = -1
     const clock = new THREE.Clock()
-    const SWING_MAX = THREE.MathUtils.degToRad(7.5)
-    const SWING_PERIOD = 2.1
+    const SWING_MAX = THREE.MathUtils.degToRad(15)
     const shapeElements = shapeRefs.current
 
     const updateCamera = (progress: number) => {
@@ -524,35 +499,47 @@ export function SunSwingScene() {
       })
       const frameReady = smoothstep(range(p, 0.08, 0.22))
       frameHardware.scale.setScalar(Math.max(0.001, frameReady))
-      swingHardware.scale.setScalar(Math.max(0.001, smoothstep(range(p, 0.3, 0.16))))
 
-      const wireProgress = smoothstep(range(p, 0.5, 0.08))
-      wires.forEach(({ line, pointCount }) => line.geometry.setDrawRange(0, Math.floor(pointCount * wireProgress)))
+      // 햇님 장착: 위에서 떨어지며 튕기듯 커짐
+      const sunIn = range(p, 0.46, 0.12)
+      const sunScale = Math.max(0.001, easeOutBack(sunIn))
+      sunGroup.scale.setScalar(sunScale)
+      sunGroup.position.y = SUN_Y + 300 * (1 - smoothstep(sunIn))
+      sunGroup.rotation.y = (1 - smoothstep(sunIn)) * Math.PI * 2
+      ropes.scale.set(1, Math.max(0.001, smoothstep(range(p, 0.54, 0.05))), 1)
+      ropes.position.y = (1 - ropes.scale.y) * ropeTop
+      halo.rotation.z = -0.32 + (reduced ? 0 : elapsed * 0.35)
+      rays.rotation.z = reduced ? 0 : elapsed * 0.25
 
-      const light = smoothstep(range(p, 0.6, 0.12))
-      cageGlowMaterial.opacity = light * 0.3
-      cageLight.intensity = light * 1.6
-      ledEntries.forEach(({ material, glow }, index) => {
-        const chasePosition = (elapsed * 22) % ledCount
-        const distanceToChase = Math.min(Math.abs(index - chasePosition), ledCount - Math.abs(index - chasePosition))
-        const chase = Math.max(0, 1 - distanceToChase / 11)
-        const breathing = reduced ? 0.72 : 0.62 + 0.2 * Math.sin(elapsed * 2.2)
-        const intensity = light * (0.32 + chase * breathing)
-        material.emissiveIntensity = 0.05 + intensity * 2.3
-        glow.opacity = intensity * 0.72
+      const light = smoothstep(range(p, LIGHT_AT, 0.12))
+      sunMaterial.emissiveIntensity = 0.08 + light * 0.5
+      rayMaterial.emissiveIntensity = 0.08 + light * 0.45
+      haloMaterial.emissiveIntensity = 0.25 + light * 0.6
+      sunGlowMaterial.opacity = light * 0.6 * Math.min(1, sunScale)
+      sunLight.intensity = light * 1.6
+
+      // 체스말 인간들: 통통 튀며 걸어와 램프를 바라보고, 불이 켜지면 제자리에서 폴짝 뛴다.
+      pawns.forEach(({ object, from, to, start, seed }) => {
+        const walk = smoothstep(range(p, start, 0.22))
+        object.visible = walk > 0
+        object.position.lerpVectors(from, to, walk)
+        const moving = walk > 0 && walk < 1
+        const step = reduced ? 0 : Math.abs(Math.sin(elapsed * 9 + seed))
+        const cheer = reduced ? 0 : light * Math.max(0, Math.sin(elapsed * 4.5 + seed)) * 10
+        object.position.y = (moving ? step * 9 : 0) + (walk >= 1 ? cheer : 0)
+        object.rotation.y = Math.atan2(-object.position.x, -object.position.z)
+        object.rotation.z = moving ? Math.sin(elapsed * 9 + seed) * 0.12 : 0
       })
-
-      // 그네: 그네 부품이 날아오기 시작할 때부터 이미 흔들리고 있어서
-      // 부품이 흔들리는 그네에 그대로 맞물리고, 조립이 끝나는 순간 계속 흔들린다.
-      // 끝에 가까워지면 잦아들어 멈춤.
-      const swingTarget = reduced ? 0 : smoothstep(range(p, 0.16, 0.08)) * (1 - smoothstep(range(p, 0.84, 0.13)))
-      const easeRate = swingTarget < swingAmplitude ? 1.5 : 2.6
+      // 그네: 상자 부품이 날아올 때부터 흔들리기 시작해 점등 직전까지 점점 거세지고,
+      // 점등부터 잦아들어 정지에서 멈춘다. 크게 흔들릴수록 조금 더 빨리 흔들린다.
+      const build = smoothstep(range(p, 0.16, 0.06)) * THREE.MathUtils.lerp(0.25, 1, smoothstep(range(p, 0.2, LIGHT_AT - 0.2)))
+      const calm = 1 - smoothstep(range(p, LIGHT_AT, STOP_AT - LIGHT_AT))
+      const swingTarget = reduced ? 0 : p < LIGHT_AT ? build : calm
+      const easeRate = swingTarget < swingAmplitude ? 1.8 : 2.6
       swingAmplitude += (swingTarget - swingAmplitude) * (1 - Math.exp(-delta * easeRate))
       if (swingAmplitude < 0.0005 && swingTarget === 0) swingAmplitude = 0
-      swingPhase += (delta * Math.PI * 2) / SWING_PERIOD
+      swingPhase += (delta * Math.PI * 2) / THREE.MathUtils.lerp(2.4, 1.5, swingAmplitude)
       swingPivot.rotation.x = SWING_MAX * swingAmplitude * Math.sin(swingPhase)
-      // 배터리 케이블은 흔들리는 아두이노 잭을 따라간다.
-      updateCable(smoothstep(range(p, 0.5, 0.08)))
 
       updateShapes(p)
       if (progressRef.current) progressRef.current.style.transform = `scaleX(${p})`
@@ -645,8 +632,7 @@ export function SunSwingScene() {
         const materials = Array.isArray(object.material) ? object.material : [object.material]
         materials.forEach((material) => material.dispose())
       })
-      ledGlowTexture.dispose()
-      cageGlowTexture.dispose()
+      sunGlowTexture.dispose()
       environment.dispose()
       renderer.dispose()
     }
@@ -680,7 +666,7 @@ export function SunSwingScene() {
         <canvas
           className="sun-canvas"
           ref={canvasRef}
-          aria-label="알루미늄 프로파일이 날아와 A자 프레임과 매달린 상자로 조립되고, 상자 안 조명이 켜진 뒤 상자가 흔들리다 멈추는 3D 장면"
+          aria-label="알루미늄 프로파일이 날아와 A자 프레임과 매달린 상자로 조립되고, 상자 안에 햇님이 매달려 켜지는 동안 상자가 거세게 흔들리다 잦아들어 멈추고, 체스말 인간들이 모여드는 3D 장면"
         />
         <div className="sun-heading">
           <p className="t-eyebrow">- PROTOTYPE 01 -</p>
