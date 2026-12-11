@@ -30,6 +30,8 @@ BLUETOOTH_PORT_PATTERNS = (
     "/dev/cu.JDY*",
 )
 PROJECT_DIR = Path(__file__).resolve().parent
+# CoolTerm의 Capture to Text File로 저장되는 파일. (Python이 블루투스 포트를 직접 못 잡는 맥용)
+DEFAULT_CAPTURE_FILE = PROJECT_DIR / "bt_capture.txt"
 ENV_FILES = (PROJECT_DIR / ".env", PROJECT_DIR / "viola.env")
 
 
@@ -65,6 +67,16 @@ def main() -> int:
         default=DEFAULT_BLUETOOTH_PORT,
         help=f"Bluetooth serial port (default: {DEFAULT_BLUETOOTH_PORT})",
     )
+    parser.add_argument(
+        "--capture",
+        nargs="?",
+        const=str(DEFAULT_CAPTURE_FILE),
+        metavar="FILE",
+        help=(
+            "Read the lines CoolTerm captures to a text file instead of opening the port "
+            f"(default file: {DEFAULT_CAPTURE_FILE.name}). The power switch is not sent in this mode."
+        ),
+    )
     args = parser.parse_args()
 
     for env_file in ENV_FILES:
@@ -81,6 +93,9 @@ def main() -> int:
         return 1
 
     client = create_client(supabase_url, supabase_key)
+    if args.capture:
+        return run_capture(Path(args.capture), client)
+
     power_sync = PowerSync(client)
     print(f"Reading {args.port} at {BAUD_RATE} baud. Press Ctrl+C to stop.")
 
@@ -110,6 +125,76 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\nStopped.")
         return 0
+
+
+def upload_value(client, value: int | float) -> None:
+    try:
+        client.table("readings").insert({"value": value}).execute()
+    except (APIError, HTTPError) as error:
+        # 네트워크가 잠깐 끊겨도 멈추지 않고 다음 값부터 다시 올린다.
+        print(f"Supabase upload failed: {error}", file=sys.stderr)
+        time.sleep(RECONNECT_DELAY_SECONDS)
+        return
+    print(f"Uploaded latest calibrated tilt: {value}°")
+
+
+def run_capture(path: Path, client) -> int:
+    """CoolTerm이 파일에 덧붙이는 줄을 따라 읽으며, 그때그때 가장 최근 값만 올린다."""
+    print(f"Following {path}. Start CoolTerm → Connection → Capture to Text File. Press Ctrl+C to stop.")
+    handle = None
+    position = 0
+    pending = ""
+    waiting = False
+    try:
+        while True:
+            if handle is None:
+                if not path.is_file():
+                    if not waiting:
+                        print("Capture file not found yet. Waiting…", file=sys.stderr)
+                        waiting = True
+                    time.sleep(RECONNECT_DELAY_SECONDS)
+                    continue
+                handle = path.open("r", encoding="utf-8", errors="replace")
+                handle.seek(0, os.SEEK_END)  # 예전에 저장된 줄은 다시 올리지 않는다.
+                position = handle.tell()
+                pending = ""
+                waiting = False
+                print(f"Reading new lines from {path}.")
+
+            try:
+                size = path.stat().st_size
+            except FileNotFoundError:
+                handle.close()
+                handle = None
+                continue
+            if size < position:
+                # CoolTerm이 파일을 새로 만들었으면 처음부터 다시 따라간다.
+                handle.seek(0)
+
+            chunk = handle.read()
+            position = handle.tell()
+            if not chunk:
+                time.sleep(SERIAL_READ_TIMEOUT_SECONDS)
+                continue
+
+            pending += chunk.replace("\r", "\n")
+            *lines, pending = pending.split("\n")
+            latest = None
+            for line in lines:
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                value = parse_tilt_deviation(line)
+                if value is not None:
+                    latest = value
+            if latest is not None:
+                upload_value(client, latest)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+        return 0
+    finally:
+        if handle is not None:
+            handle.close()
 
 
 def resolve_port(requested: str) -> str | None:
@@ -223,14 +308,7 @@ def run_session(port: str, client, power_sync: PowerSync) -> None:
                 except queue.Empty:
                     continue
 
-                try:
-                    client.table("readings").insert({"value": value}).execute()
-                except (APIError, HTTPError) as error:
-                    # 네트워크가 잠깐 끊겨도 멈추지 않고 다음 값부터 다시 올린다.
-                    print(f"Supabase upload failed: {error}", file=sys.stderr)
-                    time.sleep(RECONNECT_DELAY_SECONDS)
-                    continue
-                print(f"Uploaded latest calibrated tilt: {value}°")
+                upload_value(client, value)
         finally:
             stop_reader.set()
             reader.join(timeout=1)

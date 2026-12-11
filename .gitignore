@@ -10,6 +10,7 @@ vite.config.*.timestamp-*
 *-debug.log*
 logs/
 *.log
+bt_capture.txt
 .claude-replay.*
 .tmp-*
 /.figma/design-context/
