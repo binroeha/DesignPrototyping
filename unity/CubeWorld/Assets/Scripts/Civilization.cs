@@ -109,20 +109,24 @@ public class Civilization : MonoBehaviour
         doneTime = 0f;
         buildings.Clear();
         collected = 0;
-        // 지난 시대의 길은 걷어낸다.
+        bool toBabel = Current + 1 == Era.Babel;
+        // 지난 시대의 길은 걷어낸다. 바벨탑으로 넘어갈 때는 네온 길·격자가 줄어드는 모습이
+        // 새 줄이 깔리는 것처럼 보이므로, 움직임 없이 바로 지운다.
         foreach (var road in roads)
-            if (road) road.AddComponent<PopOut>().delay = Random.Range(0f, 0.25f);
+            if (road)
+            {
+                if (toBabel) Destroy(road);
+                else road.AddComponent<PopOut>().delay = Random.Range(0f, 0.25f);
+            }
         roads.Clear();
         roadNodes.Clear();
-
-        Current++;
-        // 바벨탑 시대에는 네온 격자를 다시 깔지 않고 걷어낸다 (인간들은 곧바로 탑을 쌓는다).
-        if (Current == Era.Babel)
+        if (toBabel)
         {
-            foreach (var g in grid)
-                if (g) g.AddComponent<PopOut>().delay = Random.Range(0f, 0.2f);
+            foreach (var g in grid) if (g) Destroy(g);
             grid.Clear();
         }
+
+        Current++;
         // 세상이 15% 커진다 (물체 크기는 그대로). 다 커질 때까지 기다렸다가 짓는다.
         world.GrowTo(Mathf.Pow(1.15f, (int)Current));
         world.Report();
