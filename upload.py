@@ -19,6 +19,8 @@ BAUD_RATE = 9600
 SERIAL_READ_TIMEOUT_SECONDS = 0.1
 RECONNECT_DELAY_SECONDS = 1.0
 DEVICE_STATE_POLL_SECONDS = 1.0
+# 아두이노는 보내는 중에 들어온 글자를 놓칠 수 있어서, 바뀌지 않아도 가끔 다시 보낸다.
+POWER_RESEND_SECONDS = 5.0
 DEVICE_ID = "lamp-01"  # src/product.ts의 DEVICE_ID와 같아야 한다.
 DEFAULT_BLUETOOTH_PORT = "/dev/cu.BT04-A"
 # 맥에서 블루투스 시리얼 모듈(HC-05/06 호환)이 잡히는 포트 이름들.
@@ -128,6 +130,7 @@ class PowerSync:
         self.enabled = True
         self.sent: bool | None = None
         self.next_poll = 0.0
+        self.sent_at = 0.0
 
     def reset(self) -> None:
         # 새로 연결되면 현재 상태를 한 번 다시 보낸다.
@@ -161,11 +164,14 @@ class PowerSync:
         if not data or not isinstance(data.get("led_on"), bool):
             return
         led_on = data["led_on"]
-        if led_on == self.sent:
+        if led_on == self.sent and time.monotonic() - self.sent_at < POWER_RESEND_SECONDS:
             return
+        changed = led_on != self.sent
         arduino.write(b"ON\r\n" if led_on else b"OFF\r\n")
         self.sent = led_on
-        print(f"Sent power {'ON' if led_on else 'OFF'} to Arduino.")
+        self.sent_at = time.monotonic()
+        if changed:
+            print(f"Sent power {'ON' if led_on else 'OFF'} to Arduino.")
 
 
 def run_session(port: str, client, power_sync: PowerSync) -> None:
