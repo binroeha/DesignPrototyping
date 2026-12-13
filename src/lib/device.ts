@@ -13,6 +13,13 @@ type ConnectOptions = {
 }
 
 let activeChannel: RealtimeChannel | null = null
+let liveChannel: RealtimeChannel | null = null
+
+/* upload.py가 DB를 거치지 않고 바로 방송하는 실시간 기울기 (upload.py의 LIVE_TOPIC과 같은 이름) */
+const LIVE_TOPIC = `lamp-tilt-${DEVICE_ID}`
+const LIVE_EVENT = 'tilt'
+/** 이 시간 안에 실시간 값이 왔으면 1초마다 쌓이는 DB 기록은 화면에 쓰지 않는다 (늦게 온 옛 값이 끼지 않게) */
+const LIVE_FRESH_MS = 2000
 
 function createDemoReading(): Reading {
   return {
@@ -73,6 +80,24 @@ export async function connectSensor({
     if (error) throw error
     onInit((data ?? []).reverse())
 
+    let lastLiveAt = 0
+    let lastLiveStamp = 0
+    liveChannel = db
+      .channel(LIVE_TOPIC)
+      .on('broadcast', { event: LIVE_EVENT }, ({ payload }) => {
+        const value = Number(payload?.value)
+        const stamp = Number(payload?.t)
+        if (!Number.isFinite(value)) return
+        // 여러 요청을 겹쳐 보내므로 순서가 뒤바뀌어 온 옛 값은 버린다.
+        if (Number.isFinite(stamp)) {
+          if (stamp <= lastLiveStamp) return
+          lastLiveStamp = stamp
+        }
+        lastLiveAt = Date.now()
+        onReading({ value, created_at: new Date(Number.isFinite(stamp) ? stamp : Date.now()).toISOString() })
+      })
+      .subscribe()
+
     activeChannel = db
       .channel(`sensor-readings-${DEVICE_ID}`)
       .on(
@@ -91,6 +116,7 @@ export async function connectSensor({
             },
         (payload) => {
           if (isReading(payload.new)) {
+            if (Date.now() - lastLiveAt < LIVE_FRESH_MS) return
             onReading({
               value: payload.new.value,
               created_at: payload.new.created_at,
@@ -114,6 +140,11 @@ export async function connectSensor({
 }
 
 export async function disconnectSensor(): Promise<void> {
+  if (liveChannel !== null && db !== null) {
+    const channel = liveChannel
+    liveChannel = null
+    await db.removeChannel(channel)
+  }
   if (activeChannel !== null && db !== null) {
     const channel = activeChannel
     activeChannel = null
