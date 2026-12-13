@@ -217,7 +217,7 @@ public class CubeWorld : MonoBehaviour
         float dt = Time.fixedDeltaTime;
 
         // 센서 값은 1초에 몇 번만 들어오므로 부드럽게 따라간다.
-        sensorAngle = Mathf.SmoothDampAngle(sensorAngle, sensorActive ? sensorTarget : 0f, ref sensorVelocity, 0.12f, 720f, dt);
+        sensorAngle = Mathf.SmoothDampAngle(sensorAngle, sensorActive ? sensorTarget : 0f, ref sensorVelocity, 0.07f, 900f, dt);
 
         // 세계 회전은 센서만 정한다. 화면 드래그는 카메라만 돌린다.
         Quaternion target = Quaternion.AngleAxis(sensorAngle * SensorSign * SensorScale, Vector3.right);
