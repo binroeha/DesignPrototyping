@@ -9,7 +9,6 @@ import threading
 import time
 from pathlib import Path
 
-import httpx
 from httpx import HTTPError
 from postgrest.exceptions import APIError
 import serial
@@ -23,12 +22,6 @@ DEVICE_STATE_POLL_SECONDS = 1.0
 # 아두이노는 보내는 중에 들어온 글자를 놓칠 수 있어서, 바뀌지 않아도 가끔 다시 보낸다.
 POWER_RESEND_SECONDS = 5.0
 DEVICE_ID = "lamp-01"  # src/product.ts의 DEVICE_ID와 같아야 한다.
-# 실시간 값은 DB를 거치지 않고 Supabase Realtime 방송으로 바로 보낸다 (src/lib/device.ts와 같은 이름).
-LIVE_TOPIC = f"lamp-tilt-{DEVICE_ID}"
-LIVE_EVENT = "tilt"
-LIVE_WORKERS = 4          # 요청을 이만큼 겹쳐 보내 왕복 시간만큼 늦어지지 않게 한다
-RECORD_SECONDS = 1.0      # DB(readings)에는 기록용으로 1초에 한 번만 남긴다
-CAPTURE_POLL_SECONDS = 0.02
 DEFAULT_BLUETOOTH_PORT = "/dev/cu.BT04-A"
 # 맥에서 블루투스 시리얼 모듈(HC-05/06 호환)이 잡히는 포트 이름들.
 BLUETOOTH_PORT_PATTERNS = (
@@ -100,9 +93,8 @@ def main() -> int:
         return 1
 
     client = create_client(supabase_url, supabase_key)
-    sender = LiveSender(client, supabase_url, supabase_key)
     if args.capture:
-        return run_capture(Path(args.capture), client, sender)
+        return run_capture(Path(args.capture), client)
 
     power_sync = PowerSync(client)
     print(f"Reading {args.port} at {BAUD_RATE} baud. Press Ctrl+C to stop.")
@@ -126,7 +118,7 @@ def main() -> int:
                 print(f"Connected to {port}.")
             waiting = False
             try:
-                run_session(port, client, power_sync, sender)
+                run_session(port, client, power_sync)
             except (serial.SerialException, OSError) as error:
                 print(f"Serial port error: {error}. Reconnecting…", file=sys.stderr)
                 time.sleep(RECONNECT_DELAY_SECONDS)
@@ -135,7 +127,7 @@ def main() -> int:
         return 0
 
 
-def upload_value(client, value: int | float, quiet: bool = False) -> None:
+def upload_value(client, value: int | float) -> None:
     try:
         client.table("readings").insert({"value": value}).execute()
     except (APIError, HTTPError) as error:
@@ -143,72 +135,10 @@ def upload_value(client, value: int | float, quiet: bool = False) -> None:
         print(f"Supabase upload failed: {error}", file=sys.stderr)
         time.sleep(RECONNECT_DELAY_SECONDS)
         return
-    if not quiet:
-        print(f"Uploaded latest calibrated tilt: {value}°")
+    print(f"Uploaded latest calibrated tilt: {value}°")
 
 
-class LiveSender:
-    """가장 최근 기울기만 실시간 방송으로 보내고, DB에는 1초에 한 번 기록한다."""
-
-    def __init__(self, client, url: str, key: str) -> None:
-        self.client = client
-        self.endpoint = f"{url.rstrip('/')}/realtime/v1/api/broadcast"
-        self.http = httpx.Client(
-            timeout=3.0,
-            headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            limits=httpx.Limits(max_connections=LIVE_WORKERS, max_keepalive_connections=LIVE_WORKERS),
-        )
-        self.lock = threading.Condition()
-        self.value: int | float | None = None
-        self.seq = 0
-        self.sent = 0
-        self.count = 0
-        for _ in range(LIVE_WORKERS):
-            threading.Thread(target=self._broadcast_loop, daemon=True).start()
-        threading.Thread(target=self._record_loop, daemon=True).start()
-
-    def push(self, value: int | float) -> None:
-        with self.lock:
-            self.seq += 1
-            self.value = value
-            self.lock.notify()
-
-    def _broadcast_loop(self) -> None:
-        while True:
-            with self.lock:
-                while self.sent >= self.seq:
-                    self.lock.wait()
-                seq, value = self.seq, self.value
-                self.sent = seq
-            payload = {"value": value, "t": time.time() * 1000}
-            try:
-                response = self.http.post(
-                    self.endpoint,
-                    json={"messages": [{"topic": LIVE_TOPIC, "event": LIVE_EVENT, "payload": payload}]},
-                )
-                response.raise_for_status()
-                self.count += 1
-            except HTTPError as error:
-                print(f"Live broadcast failed: {error}", file=sys.stderr)
-                time.sleep(0.5)
-
-    def _record_loop(self) -> None:
-        last_seq = 0
-        last_count = 0
-        while True:
-            time.sleep(RECORD_SECONDS)
-            with self.lock:
-                seq, value = self.seq, self.value
-            if value is None or seq == last_seq:
-                continue
-            last_seq = seq
-            rate = (self.count - last_count) / RECORD_SECONDS
-            last_count = self.count
-            print(f"Live {rate:.0f}/s · latest tilt {value}°")
-            upload_value(self.client, value, quiet=True)
-
-
-def run_capture(path: Path, client, sender: LiveSender) -> int:
+def run_capture(path: Path, client) -> int:
     """CoolTerm이 파일에 덧붙이는 줄을 따라 읽으며, 그때그때 가장 최근 값만 올린다."""
     print(f"Following {path}. Start CoolTerm → Connection → Capture to Text File. Press Ctrl+C to stop.")
     handle = None
@@ -244,7 +174,7 @@ def run_capture(path: Path, client, sender: LiveSender) -> int:
             chunk = handle.read()
             position = handle.tell()
             if not chunk:
-                time.sleep(CAPTURE_POLL_SECONDS)
+                time.sleep(SERIAL_READ_TIMEOUT_SECONDS)
                 continue
 
             pending += chunk.replace("\r", "\n")
@@ -258,7 +188,7 @@ def run_capture(path: Path, client, sender: LiveSender) -> int:
                 if value is not None:
                     latest = value
             if latest is not None:
-                sender.push(latest)
+                upload_value(client, latest)
     except KeyboardInterrupt:
         print("\nStopped.")
         return 0
@@ -329,7 +259,7 @@ class PowerSync:
             print(f"Sent power {'ON' if led_on else 'OFF'} to Arduino.")
 
 
-def run_session(port: str, client, power_sync: PowerSync, sender: LiveSender) -> None:
+def run_session(port: str, client, power_sync: PowerSync) -> None:
     """포트가 연결된 동안 읽고 올린다. 연결이 끊기면 SerialException/OSError를 던진다."""
     with serial.Serial(port, BAUD_RATE, timeout=SERIAL_READ_TIMEOUT_SECONDS) as arduino:
         latest_value: queue.Queue[int | float] = queue.Queue(maxsize=1)
@@ -378,7 +308,7 @@ def run_session(port: str, client, power_sync: PowerSync, sender: LiveSender) ->
                 except queue.Empty:
                     continue
 
-                sender.push(value)
+                upload_value(client, value)
         finally:
             stop_reader.set()
             reader.join(timeout=1)
