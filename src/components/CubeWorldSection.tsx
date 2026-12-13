@@ -11,6 +11,9 @@ const ERA_NAMES = ['나무 시대', '나무집 시대', '중세 시대', '아파
 const ERA_SUBJECTS = ['나무가', '나무집이', '중세 건물이', '아파트가', '미래 건물이']
 type Phase = 'idle' | 'loading' | 'ready' | 'error'
 
+/** 이 각도 미만의 센서 기울기는 0으로 본다 */
+const SENSOR_DEADZONE = 3
+
 export function CubeWorldSection({
   active,
   status,
@@ -101,7 +104,8 @@ export function CubeWorldSection({
   const sensorLive = status === 'connected' && !isDemoMode && sensorValue !== undefined
   useEffect(() => {
     if (!ready) return
-    if (sensorLive) send('SetTilt', sensorValue)
+    // 0~2°대의 작은 떨림은 무시하고 3° 이상 기울였을 때부터 세계에 반영한다.
+    if (sensorLive) send('SetTilt', Math.abs(sensorValue) < SENSOR_DEADZONE ? 0 : sensorValue)
     else if (manualTilt !== null) send('SetTilt', manualTilt)
     else send('ClearTilt')
   }, [ready, sensorLive, sensorValue, manualTilt, send])

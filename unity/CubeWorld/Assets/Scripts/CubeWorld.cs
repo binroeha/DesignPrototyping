@@ -60,6 +60,10 @@ public class CubeWorld : MonoBehaviour
     public Vector3 WorldUp => WorldRoot.up;
     public float TiltAngle { get; private set; }
     public float AngularSpeed { get; private set; }
+    /// <summary>세계(상자)가 지금 도는 각속도 (rad/s, 월드 좌표)</summary>
+    public Vector3 WorldAngularVelocity { get; private set; }
+    /// <summary>상자에 붙어 함께 움직이는 바닥 한 점의 속도</summary>
+    public Vector3 GroundVelocityAt(Vector3 point) => Vector3.Cross(WorldAngularVelocity, point - Body.position);
     public float SunLevel { get; private set; }
     public bool ZeroG { get; private set; }
     public bool Quaking => Time.time < quakeUntil;
@@ -234,6 +238,9 @@ public class CubeWorld : MonoBehaviour
         // 한 스텝에 너무 많이 돌면 물체가 벽을 뚫으므로 제한한다.
         Quaternion next = Quaternion.RotateTowards(Body.rotation, target, 9f);
         AngularSpeed = Quaternion.Angle(Body.rotation, next) / dt;
+        (next * Quaternion.Inverse(Body.rotation)).ToAngleAxis(out float stepDeg, out Vector3 stepAxis);
+        if (stepDeg > 180f) stepDeg -= 360f;
+        WorldAngularVelocity = float.IsFinite(stepAxis.x) && Mathf.Abs(stepDeg) > 1e-4f ? stepAxis * (stepDeg * Mathf.Deg2Rad / dt) : Vector3.zero;
         Body.MoveRotation(next);
         Body.MovePosition(Vector3.MoveTowards(Body.position, position, 0.4f));
         TiltAngle = Vector3.Angle(next * Vector3.up, Vector3.up);
