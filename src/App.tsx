@@ -5,8 +5,8 @@ import { CubeWorldSection } from './components/CubeWorldSection'
 import { HERO_STOP_RAW, heroProgress, jumpToHeroProgress } from './lib/sunScroll'
 import { canScrollInside, useEdgeGate, type GateDir } from './lib/useEdgeGate'
 import { connectSensor, disconnectSensor, setLedPower } from './lib/device'
-import type { Reading, Status } from './lib/device'
-import { MAX_POINTS, PRODUCT } from './product'
+import type { Status } from './lib/device'
+import { PRODUCT } from './product'
 
 // three.js 번들은 따로 불러오고, 그동안 같은 크기의 자리를 잡아 둔다.
 const SunSwingScene = lazy(() =>
@@ -22,14 +22,19 @@ type Screen = 'hero' | 'world'
 
 const maxScroll = () => document.documentElement.scrollHeight - window.innerHeight
 
+/** 이 시간 동안 새 센서 값이 없으면 기기가 끊긴 것으로 보고 기울기를 놓는다 */
+const SENSOR_STALE_MS = 3000
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('hero')
   const pendingScroll = useRef<Screen | null>(null)
   // 첫 진입 때 한 번 재생하고, 이후 화면 이동마다 다시 재생한다.
   const [transition, setTransition] = useState<TransitionRun | null>({ id: 0 })
   const [status, setStatus] = useState<Status>('disconnected')
-  const [readings, setReadings] = useState<Reading[]>([])
   const [atHeroEnd, setAtHeroEnd] = useState(false)
+  // 지금 들어오는 값만 세계를 기울인다: DB에 남은 옛 값이나 끊긴 뒤 마지막 값은 쓰지 않는다.
+  const [liveValue, setLiveValue] = useState<number | undefined>(undefined)
+  const staleTimer = useRef<number | undefined>(undefined)
 
   const goTo = useCallback((next: Screen) => {
     setTransition((current) =>
@@ -96,8 +101,13 @@ export default function App() {
     connecting.current = true
     try {
       await connectSensor({
-        onInit: (rows) => setReadings(rows.slice(-MAX_POINTS)),
-        onReading: (reading) => setReadings((current) => [...current, reading].slice(-MAX_POINTS)),
+        onInit: () => {},
+        onReading: (reading) => {
+          if (Date.now() - Date.parse(reading.created_at) > SENSOR_STALE_MS) return
+          setLiveValue(reading.value)
+          window.clearTimeout(staleTimer.current)
+          staleTimer.current = window.setTimeout(() => setLiveValue(undefined), SENSOR_STALE_MS)
+        },
         onStatus: setStatus,
       })
     } catch (error) {
@@ -148,7 +158,7 @@ export default function App() {
           active={screen === 'world'}
           status={status}
           onToggleConnect={handleToggleConnect}
-          sensorValue={readings.at(-1)?.value}
+          sensorValue={liveValue}
           onReady={handleWorldReady}
           onSunFall={() => {
             // 상자 속 태양이 떨어지면 진짜 조명도 끈다.
