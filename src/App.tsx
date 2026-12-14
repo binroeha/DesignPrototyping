@@ -119,17 +119,6 @@ export default function App() {
     }
   }, [])
 
-  const handleToggleConnect = async () => {
-    if (status !== 'connected') return connect()
-    try {
-      await disconnectSensor()
-      setStatus('disconnected')
-    } catch (error) {
-      console.error('센서 연결을 해제하지 못했습니다.', error)
-      setStatus('error')
-    }
-  }
-
   // 게임이 실행되면 센서에 저절로 연결한다 (한 번만).
   const autoConnected = useRef(false)
   const handleWorldReady = useCallback(() => {
@@ -158,7 +147,6 @@ export default function App() {
         <CubeWorldSection
           active={screen === 'world'}
           status={status}
-          onToggleConnect={handleToggleConnect}
           sensorValue={liveValue}
           onReady={handleWorldReady}
           onSunFall={() => {

@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type PointerEvent } from 'react'
 import '../../styles/cubeworld.css'
-import { ConnectionControl } from './ConnectionControl'
 import type { Status } from '../lib/device'
 import { isDemoMode } from '../lib/supabase'
 import { PRODUCT } from '../product'
 import { loadCubeWorld, onCubeWorldProgress, type UnityInstance, type WorldState } from '../lib/cubeWorld'
 
 const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
-const ERA_NAMES = ['나무 시대', '나무집 시대', '중세 시대', '아파트 시대', '사이버펑크 시대', '바벨탑', '우주로 탈출']
+const ERA_NAMES = ['나무 시대', '나무집 시대', '중세 시대', '아파트 시대', '사이버펑크 시대', '바벨탑', '????']
 type Phase = 'idle' | 'loading' | 'ready' | 'error'
 
 /** 이 각도 미만의 센서 기울기는 0으로 본다 */
@@ -18,7 +17,6 @@ const UNITY_TILT_SCALE = 1.2
 export function CubeWorldSection({
   active,
   status,
-  onToggleConnect,
   sensorValue,
   onReady,
   onSunFall,
@@ -26,7 +24,6 @@ export function CubeWorldSection({
   /** 지금 보고 있는 화면인지. 아니면 숨겨 두고 세계를 멈춘다. */
   active: boolean
   status: Status
-  onToggleConnect: () => void
   /** 센서 기울기(도). 앞으로 +, 뒤로 - */
   sensorValue: number | undefined
   /** 세계가 다 불러와져 실행됐을 때 (센서 자동 연결) */
@@ -258,9 +255,7 @@ export function CubeWorldSection({
             </h2>
           </header>
 
-          <section className="card cube-world-card" aria-label="센서와 태양">
-            <ConnectionControl status={status} onToggle={onToggleConnect} />
-            <div className="card-divider" />
+          <section className="card cube-world-card" aria-label="태양과 기울기">
             <div className="cube-world-meter">
               <div className="cube-world-meter-head">
                 <span className="t-label">인조 태양</span>
