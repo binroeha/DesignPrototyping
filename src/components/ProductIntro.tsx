@@ -117,23 +117,23 @@ export function ProductIntro() {
 
           <div className="pi-soft-grid">
             <article className="pi-card pi-card-ui">
-              <h4>메인 UI — 상자 속 세계</h4>
+              <h4>메인 UI</h4>
               <img src={asset("ui-world.webp")} alt="상자 속 세계 게임 화면" width={1440} height={900} loading="lazy" />
               <p>
-                왼쪽은 실제 램프와 같은 모양의 3D 상자, 오른쪽은 태양, 센서 기울기, 인류의 진화와 세계 조작을 모은
-                패널. 스크롤 없이 한 화면에 모두 보인다.
+                왼쪽에는 실제 램프와 같은 모양의 3D 상자가 있고, 오른쪽에는 태양, 센서 기울기, 인류의 진화와 세계
+                조작을 모은 패널이 있다. 스크롤 없이 한 화면에 모두 보인다.
               </p>
             </article>
 
             <article className="pi-card">
-              <h4>디자인 테마 — 맑은 하늘의 작은 세계</h4>
+              <h4>디자인 테마</h4>
               <div className="pi-theme-sample" aria-hidden="true">
                 <span />
                 <span />
                 <span />
               </div>
               <p>
-                하늘색에서 옅은 분홍으로 번지는 그라데이션과 흰 삼각 패턴, 파스텔 톤의 별, 태양, 나무, 돌, 인간 도형.
+                하늘색에서 옅은 분홍으로 번지는 그라데이션과 흰 삼각 패턴, 파스텔 톤의 별, 태양, 나무, 돌, 인간 도형을 사용했다.
                 블루 아카이브 공식 웹사이트의 밝고 가벼운 분위기를 참고했다.
               </p>
             </article>
@@ -152,7 +152,7 @@ export function ProductIntro() {
               <div className="pi-type">
                 <p className="pi-type-display">Aa 흔들리는 햇님</p>
                 <p className="pi-type-meta">GmarketSans, Display / Title / Eyebrow</p>
-                <p className="pi-type-body">Aa 가나다 — Pretendard, Body / Label</p>
+                <p className="pi-type-body">Aa 가나다, Pretendard, Body / Label</p>
               </div>
               <div className="pi-components" aria-hidden="true">
                 <span className="t-eyebrow">- WORLD -</span>
@@ -175,7 +175,7 @@ export function ProductIntro() {
             <div>
               <span className="pi-tag">MOBILE</span>
               <h4>휴대폰으로 보기</h4>
-              <p>QR을 찍으면 휴대폰에서 바로 열린다. 화면 크기에 맞춰 배치가 바뀌는 반응형 페이지.</p>
+              <p>QR을 찍으면 휴대폰에서 바로 열린다. 화면 크기에 맞춰 배치가 바뀌는 반응형 페이지다.</p>
               <p className="pi-url">{SITE_URL.replace('https://', '')}</p>
             </div>
           </article>
@@ -183,7 +183,7 @@ export function ProductIntro() {
             <span className="pi-tag">DOCUMENT</span>
             <h4>디자인 시스템 문서</h4>
             <p>
-              블루 아카이브 공식 웹사이트(bluearchive.nexon.com)를 분석해 정리한 색, 타이포그래피, 간격, 컴포넌트 규칙.
+              블루 아카이브 공식 웹사이트(bluearchive.nexon.com)를 분석해 정리한 색, 타이포그래피, 간격, 컴포넌트 규칙을 담은 문서다.
               이 사이트의 모든 화면이 이 문서를 따른다.
             </p>
             <a className="pi-download" href={pdf} download="디자인프로토타입핑 디자인시스템.pdf">
