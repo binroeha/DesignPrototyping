@@ -1,5 +1,6 @@
 import { PRODUCT } from '../product'
 import '../../styles/product.css'
+import { KEYWORDS, KeywordRegistry } from './KeywordRegistry'
 
 /*
  * 제품 소개 화면 — 조립 장면(hero)과 상자 속 세계(world) 사이.
@@ -9,55 +10,13 @@ import '../../styles/product.css'
 const asset = (name: string) => `${import.meta.env.BASE_URL}product/${name}`
 const SITE_URL = 'https://binroeha.github.io/DesignPrototyping/'
 
-const KEYWORDS = [
-  {
-    no: '01',
-    word: '흔들림',
-    en: 'SWING',
-    element: '그네 구조 프레임 · 기울기 센서',
-    photo: 'pivot.webp',
-    photoAlt: '프레임 꼭대기의 흰색 회전축 캡',
-    details: [
-      '알루미늄 프로파일로 짠 A자 프레임에 상자를 매달아 그네처럼 앞뒤로 흔들린다.',
-      '흰색 3D 프린팅 캡이 회전축을 감싸 부드럽고 둥근 인상을 준다.',
-      '상자에 붙은 기울기 센서가 흔들린 각도를 실시간으로 읽는다.',
-    ],
-  },
-  {
-    no: '02',
-    word: '햇님',
-    en: 'SUN',
-    element: '상자 속 LED 빛',
-    photo: 'led.webp',
-    photoAlt: '상자 천장에서 빛나는 LED',
-    details: [
-      '상자 천장의 LED가 작은 해처럼 상자 속을 비춘다.',
-      '반투명 아크릴 판이 빛을 고르게 퍼뜨려 눈부시지 않은 은은한 빛을 만든다.',
-      '흔들림에 따라 밝기가 바뀌어, 손으로 해의 높이를 정하는 듯한 경험을 준다.',
-    ],
-  },
-  {
-    no: '03',
-    word: '상자 속 세계',
-    en: 'WORLD',
-    element: '반투명 큐브 · 웹 속 작은 세계',
-    photo: 'hand.webp',
-    photoAlt: '손으로 상자를 기울이는 모습',
-    details: [
-      '반투명 아크릴 큐브 하나가 하나의 작은 세계가 된다.',
-      '상자를 기울이면 화면 속 세계도 같은 방향으로 함께 기울어진다.',
-      '블루투스와 9V 배터리로 선 없이 움직여, 어디서든 세계를 흔들 수 있다.',
-    ],
-  },
-]
-
 const SPECS = [
-  ['프레임', '알루미늄 프로파일 · 3D 프린팅 축 캡'],
-  ['확산판', '반투명 아크릴 큐브'],
-  ['광원', 'LED'],
-  ['센서', '기울기(자이로) 센서'],
-  ['통신', '블루투스 모듈 → 웹 실시간 전송'],
-  ['전원', '9V 배터리'],
+  ['프레임', '알루미늄 프로파일 · 3D 프린팅 경첩'],
+  ['확산', '반투명 아크릴 큐브'],
+  ['광원', 'LED 스트립'],
+  ['제어', '아두이노 우노'],
+  ['센서', '자이로 센서'],
+  ['통신 · 전원', '블루투스 모듈 · 9V 배터리'],
 ]
 
 const FEATURES = [
@@ -127,33 +86,14 @@ export function ProductIntro() {
         </div>
       </section>
 
-      {/* 2. 키워드 → 요소 → 디테일 */}
+      {/* 2. 세 가지 구성요소 — 학생명부처럼 북마크를 눌러 하나씩 본다 */}
       <section className="pi-section" aria-labelledby="pi-keywords">
         <div className="pi-wrap">
           <header className="pi-head">
             <p className="t-eyebrow">- KEYWORD -</p>
-            <h3 id="pi-keywords" className="t-title">세 개의 키워드, 세 개의 요소</h3>
+            <h3 id="pi-keywords" className="t-title">세 가지의 구성요소</h3>
           </header>
-          <ol className="pi-keywords">
-            {KEYWORDS.map((k) => (
-              <li key={k.no} className="pi-keyword">
-                <div className="pi-keyword-top">
-                  <span className="pi-keyword-no">{k.no}</span>
-                  <img src={asset(k.photo)} alt={k.photoAlt} loading="lazy" />
-                </div>
-                <p className="pi-keyword-en">{k.en}</p>
-                <h4 className="pi-keyword-word">{k.word}</h4>
-                <p className="pi-keyword-element">
-                  <span aria-hidden="true">→</span> {k.element}
-                </p>
-                <ul className="pi-keyword-details">
-                  {k.details.map((d) => (
-                    <li key={d}>{d}</li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
+          <KeywordRegistry />
         </div>
       </section>
 
