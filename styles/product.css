@@ -350,6 +350,13 @@
 .fp-item:nth-child(3n + 2) { margin-top: 36px; }
 .fp-item:nth-child(3n) { margin-top: -18px; }
 .fp-slot { flex: none; width: 84px; height: 104px; }
+/* 체스말 크기: 색 < 폰트 < 부품 < 테마 */
+.fp-item.is-tier-color .fp-slot { width: 62px; height: 78px; }
+.fp-item.is-tier-font .fp-slot { width: 84px; height: 104px; }
+.fp-item.is-tier-parts .fp-slot { width: 104px; height: 130px; }
+.fp-item.is-tier-theme .fp-slot { width: 140px; height: 176px; }
+/* 자기소개 한 마디 뒤에서 줄을 바꾼다 */
+.fp-intro { display: block; }
 .fp-bubble {
   position: relative;
   z-index: 2;
@@ -518,7 +525,10 @@
   .pi-flow-arrow { margin: 0 0 4px; transform: rotate(90deg); }
     .pi-card { padding: var(--space-6); }
   .fp-list { grid-template-columns: minmax(0, 1fr); gap: 36px; }
-  .fp-slot { width: 64px; height: 84px; }
+  .fp-item.is-tier-color .fp-slot { width: 50px; height: 64px; }
+  .fp-item.is-tier-font .fp-slot { width: 64px; height: 80px; }
+  .fp-item.is-tier-parts .fp-slot { width: 76px; height: 96px; }
+  .fp-item.is-tier-theme .fp-slot { width: 96px; height: 120px; }
   .fp-bubble { padding: 16px 20px; font-size: 14px; border-radius: 28px; }
   .pi-qr { flex-direction: column; align-items: flex-start; }
 }

@@ -10,6 +10,10 @@ import * as THREE from 'three'
 type Speaker = {
   key: string
   color: number
+  /** 체스말 크기 등급: 색 < 폰트 < 부품 < 테마 */
+  tier: 'color' | 'font' | 'parts' | 'theme'
+  /** 자기소개 한 마디. 자리가 있으면 이 뒤에서 줄을 바꾼다 */
+  intro: ReactNode
   say: ReactNode
   wide?: boolean
 }
@@ -18,74 +22,66 @@ const SPEAKERS: Speaker[] = [
   {
     key: 'theme',
     color: 0xc9c1ef,
+    tier: 'theme',
     wide: true,
+    intro: <>허허, 이 세계의 <em>디자인 테마</em>를 알려 주마.</>,
     say: (
       <>
-        하늘색에서 옅은 분홍으로 번지는 그라데이션과 흰 삼각 패턴, 파스텔 톤의 별, 태양, 나무, 돌, 그리고 우리 같은
-        인간 도형이 이 사이트의 <em>디자인 테마</em>야. 블루 아카이브 공식 웹사이트의 밝고 가벼운 분위기를 참고했어!
+        하늘색에서 옅은 분홍으로 번지는 그라데이션과 흰 삼각 패턴 위에 파스텔 톤의 별, 태양, 나무, 돌, 그리고 우리 같은
+        인간 도형이 떠 있지. 블루 아카이브 공식 웹사이트의 밝고 가벼운 분위기를 참고했단다.
       </>
     ),
   },
   {
     key: 'accent',
     color: 0x336ca5,
-    say: (
-      <>
-        나는 <em>Accent #336CA5</em>! 버튼과 강조 글씨는 내가 맡고 있어.
-      </>
-    ),
+    tier: 'color',
+    intro: <>에헴, 나는 <em>Accent #336CA5</em>!</>,
+    say: <>버튼이랑 강조 글씨는 내가 다 책임지고 있다고.</>,
   },
   {
     key: 'brand',
     color: 0x99d1fa,
-    say: (
-      <>
-        나는 <em>Brand #99D1FA</em>. 밝은 하늘색 버튼이 내 색이야.
-      </>
-    ),
+    tier: 'color',
+    intro: <>안녕! 난 <em>Brand #99D1FA</em>야~</>,
+    say: <>밝은 하늘색 버튼, 그거 나야!</>,
   },
   {
     key: 'soft',
     color: 0xdaeefd,
-    say: (
-      <>
-        나는 <em>Soft #DAEEFD</em>. 넓은 배경을 부드럽게 채워.
-      </>
-    ),
+    tier: 'color',
+    intro: <>저기… 저는 <em>Soft #DAEEFD</em>예요.</>,
+    say: <>넓은 배경을 조용히 채우고 있어요.</>,
   },
   {
     key: 'pink',
     color: 0xfd8da2,
-    say: (
-      <>
-        나는 <em>Pink #FD8DA2</em>! 화면이 바뀔 때 번지는 분홍이 나야.
-      </>
-    ),
+    tier: 'color',
+    intro: <>짜잔! <em>Pink #FD8DA2</em> 등장!</>,
+    say: <>화면이 바뀔 때 번지는 분홍, 봤지?</>,
   },
   {
     key: 'sun',
     color: 0xffc94d,
-    say: (
-      <>
-        나는 <em>Sun #FFC94D</em>. 태양과 진화 막대를 밝혀.
-      </>
-    ),
+    tier: 'color',
+    intro: <>후아, 나는 <em>Sun #FFC94D</em>.</>,
+    say: <>태양이랑 진화 막대를 따뜻하게 밝혀 주지.</>,
   },
   {
     key: 'text',
     color: 0x1b1b1b,
-    say: (
-      <>
-        나는 <em>Text #111111</em>. 제목과 본문 글씨는 전부 내 색이야.
-      </>
-    ),
+    tier: 'color',
+    intro: <><em>Text #111111</em>.</>,
+    say: <>제목도 본문도 전부 내 담당이다.</>,
   },
   {
     key: 'display',
     color: 0xf2f4f8,
+    tier: 'font',
+    intro: <>제목은 무조건 <em>GmarketSans</em>!</>,
     say: (
       <>
-        제목은 <em>GmarketSans</em> Medium, Bold로 써!
+        Medium이랑 Bold로 굵직하게 간다!
         <span className="fp-sample is-display">Aa 가나다</span>
         <span className="fp-meta">Display, Title, Eyebrow</span>
       </>
@@ -94,9 +90,11 @@ const SPEAKERS: Speaker[] = [
   {
     key: 'body',
     color: 0xb9c3d3,
+    tier: 'font',
+    intro: <>본문은 <em>Pretendard</em>로 써 주세요.</>,
     say: (
       <>
-        본문은 <em>Pretendard</em> Regular, Medium, SemiBold로 써.
+        Regular, Medium, SemiBold를 써요.
         <span className="fp-sample is-body">Aa 가나다</span>
         <span className="fp-meta">Body, Label</span>
       </>
@@ -105,9 +103,11 @@ const SPEAKERS: Speaker[] = [
   {
     key: 'parts',
     color: 0x7fb6e6,
+    tier: 'parts',
+    intro: <>자, 이게 <em>버튼</em>이고 이게 <em>카드</em>야.</>,
     say: (
       <>
-        <em>버튼</em>과 <em>카드</em>는 이렇게 생겼어. 카드 모서리는 10px로 둥글려.
+        카드 모서리는 10px로 살짝 둥글렸어.
         <span className="fp-parts" aria-hidden="true">
           <span className="fp-btn">버튼</span>
           <span className="fp-card">카드, 10px</span>
@@ -242,7 +242,7 @@ export function FloatingPawns() {
         {SPEAKERS.map((speaker, i) => (
           <li
             key={speaker.key}
-            className={`fp-item is-${speaker.key}${speaker.wide ? ' is-wide' : ''}`}
+            className={`fp-item is-${speaker.key} is-tier-${speaker.tier}${speaker.wide ? ' is-wide' : ''}`}
             ref={(el) => {
               itemRefs.current[i] = el
             }}
@@ -254,7 +254,9 @@ export function FloatingPawns() {
                 slotRefs.current[i] = el
               }}
             />
-            <p className="fp-bubble">{speaker.say}</p>
+            <p className="fp-bubble">
+              <span className="fp-intro">{speaker.intro}</span> {speaker.say}
+            </p>
           </li>
         ))}
       </ul>
