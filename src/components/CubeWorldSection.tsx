@@ -6,7 +6,7 @@ import { PRODUCT } from '../product'
 import { loadCubeWorld, onCubeWorldProgress, type UnityInstance, type WorldState } from '../lib/cubeWorld'
 
 const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
-const ERA_NAMES = ['나무 시대', '나무집 시대', '중세 시대', '아파트 시대', '사이버펑크 시대', '바벨탑', '????']
+const ERA_NAMES = ['나무 시대', '나무집 시대', '중세 시대', '아파트 시대', '사이버펑크 시대', '???', '??????????']
 type Phase = 'idle' | 'loading' | 'ready' | 'error'
 
 /** 이 각도 미만의 센서 기울기는 0으로 본다 */
