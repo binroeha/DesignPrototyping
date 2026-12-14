@@ -1,10 +1,10 @@
 import '../../styles/product.css'
-import { FeatureHouses } from './FeatureHouses'
+import { FeatureHouses, LandmarkBuildings } from './FeatureHouses'
 import { FloatingPawns } from './FloatingPawns'
 
 /*
  * 소프트웨어 화면: 상자 속 세계(world) 다음.
- * 연결 흐름 → 떠다니는 체스말들이 알려 주는 디자인 테마와 디자인 시스템 → 키워드 파생 기능(집 배너) → 모바일 QR, 디자인 시스템 문서.
+ * 연결 흐름 → 떠다니는 체스말들이 알려 주는 디자인 테마와 디자인 시스템 → 키워드 파생 기능(집 배너) → 사이버펑크 빌딩의 모바일 QR, 바벨탑의 디자인 시스템 문서.
  */
 
 const asset = (name: string) => `${import.meta.env.BASE_URL}product/${name}`
@@ -54,21 +54,8 @@ export function SoftwarePage() {
       </section>
 
       <section className="pi-section pi-last" aria-label="모바일과 디자인 시스템 문서">
-        <div className="pi-wrap pi-last-grid">
-          <article className="pi-card pi-qr">
-            <img src={asset('qr.svg')} alt={`모바일 접속 QR 코드: ${SITE_URL}`} />
-            <div>
-              <h4>휴대폰으로 보기</h4>
-              <p className="pi-url">{SITE_URL.replace('https://', '')}</p>
-            </div>
-          </article>
-          <article className="pi-card pi-doc">
-            <h4>디자인 시스템 문서</h4>
-            <p>이 사이트는 블루 아카이브 공식 웹사이트(bluearchive.nexon.com)를 분석해 정리한 디자인시스템 문서를 따른다.</p>
-            <a className="pi-download" href={pdf} download="디자인프로토타입핑 디자인시스템.pdf">
-              <span aria-hidden="true">↓</span> 디자인 시스템 PDF 내려받기
-            </a>
-          </article>
+        <div className="pi-wrap">
+          <LandmarkBuildings qr={asset('qr.svg')} url={SITE_URL} pdf={pdf} />
         </div>
       </section>
     </div>

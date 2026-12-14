@@ -85,3 +85,110 @@ export function FeatureHouses() {
     </div>
   )
 }
+
+/*
+ * 모바일 QR과 디자인 시스템 문서도 같은 방식으로 상자 속 세계의 마지막 두 건물에 건다.
+ * 사이버펑크 빌딩(어두운 층과 네온 띠)과 바벨탑(좁아지며 쌓이는 돌 층).
+ */
+function CyberRoof() {
+  return (
+    <svg className="house-roof" viewBox="0 0 300 150" aria-hidden="true">
+      {/* 안테나와 빨간 불빛 */}
+      <rect x="214" y="10" width="5" height="62" fill="#a9aec6" />
+      <circle className="tower-blink" cx="216.5" cy="9" r="6" fill="#ff7b8a" />
+      {/* 맨 윗층 */}
+      <rect x="150" y="66" width="120" height="44" fill="#5d6390" />
+      <rect x="150" y="66" width="120" height="4" fill="#7ff3ff" />
+      <rect x="166" y="82" width="22" height="9" rx="2" fill="#ffe08a" />
+      <rect x="230" y="82" width="22" height="9" rx="2" fill="#7ff3ff" />
+      {/* 둘째 층 */}
+      <rect x="14" y="104" width="272" height="46" fill="#525883" />
+      <rect x="14" y="104" width="272" height="4" fill="#ff8fe0" />
+      {/* 홀로그램 간판 */}
+      <rect className="tower-sign" x="34" y="44" width="92" height="44" rx="8" fill="rgba(255,143,224,0.18)" stroke="#ff8fe0" strokeWidth="4" />
+      <path d="M52 66h56M52 76h36" stroke="#ff8fe0" strokeWidth="5" strokeLinecap="round" />
+      <rect x="76" y="88" width="6" height="16" fill="#a9aec6" />
+      <rect x="40" y="120" width="26" height="10" rx="2" fill="#7ff3ff" />
+      <rect x="138" y="120" width="26" height="10" rx="2" fill="#ffe08a" />
+      <rect x="232" y="120" width="26" height="10" rx="2" fill="#ffe08a" />
+    </svg>
+  )
+}
+
+function BabelRoof() {
+  // 위로 갈수록 좁아지는 돌 층. 맨 위는 아직 짓고 있는 중이다.
+  const tiers = [
+    { w: 300, y: 168 },
+    { w: 252, y: 132 },
+    { w: 206, y: 96 },
+    { w: 160, y: 60 },
+    { w: 116, y: 26 },
+  ]
+  return (
+    <svg className="house-roof" viewBox="0 -6 300 210" aria-hidden="true">
+      <path d="M100 26 108 4h14l6 10h12l4-12h14l8 14h12l6-10h8l6 22z" fill="#e6cfa1" />
+      {tiers.map(({ w, y }, i) => {
+        const x = 150 - w / 2
+        const windows = Math.max(2, Math.round(w / 52))
+        return (
+          <g key={y}>
+            <rect x={x} y={y} width={w} height={36} fill={i % 2 ? '#e6cfa1' : '#efdcb6'} />
+            <rect x={x - 6} y={y} width={w + 12} height={6} rx={3} fill="#c8a878" />
+            {Array.from({ length: windows }, (_, k) => (
+              <rect key={k} x={x + ((k + 0.5) * w) / windows - 6} y={y + 14} width={12} height={18} rx={6} fill="#a88d6a" />
+            ))}
+          </g>
+        )
+      })}
+      {/* 탑을 감고 오르는 비탈길 */}
+      <path d="M8 204 292 168M40 168 262 132M64 132 240 96M88 96 216 60M106 60 196 26" stroke="#d9bd8c" strokeWidth="5" strokeLinecap="round" opacity="0.7" />
+    </svg>
+  )
+}
+
+export function LandmarkBuildings({ qr, url, pdf }: { qr: string; url: string; pdf: string }) {
+  return (
+    <div className="houses landmarks">
+      <ol className="houses-row">
+        <li className="house house-cyber">
+          <CyberRoof />
+          <div className="house-wall">
+            <div className="house-paper">
+              <i className="house-tape is-left" aria-hidden="true" />
+              <i className="house-tape is-right" aria-hidden="true" />
+              <img className="tower-qr" src={qr} alt={`모바일 접속 QR 코드: ${url}`} />
+              <p className="house-text tower-url">{url.replace('https://', '')}</p>
+              <h5 className="house-title">휴대폰으로 보기</h5>
+            </div>
+            <span className="house-door" aria-hidden="true" />
+          </div>
+        </li>
+        <li className="house house-babel">
+          <BabelRoof />
+          <div className="house-wall">
+            <div className="house-paper">
+              <i className="house-tape is-left" aria-hidden="true" />
+              <i className="house-tape is-right" aria-hidden="true" />
+              <span className="house-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64">
+                  <path d="M18 8h20l12 12v36H18z" />
+                  <path d="M38 8v12h12" />
+                  <path d="M26 32h16M26 40h16M26 48h10" />
+                </svg>
+              </span>
+              <p className="house-text">
+                이 사이트는 블루 아카이브 공식 웹사이트(bluearchive.nexon.com)를 분석해 정리한 디자인시스템 문서를 따른다.
+              </p>
+              <h5 className="house-title">디자인 시스템 문서</h5>
+              <a className="pi-download" href={pdf} download="디자인프로토타입핑 디자인시스템.pdf">
+                <span aria-hidden="true">↓</span> 디자인 시스템 PDF 내려받기
+              </a>
+            </div>
+            <span className="house-door" aria-hidden="true" />
+          </div>
+        </li>
+      </ol>
+      <span className="houses-ground" aria-hidden="true" />
+    </div>
+  )
+}

@@ -463,15 +463,40 @@
   box-shadow: var(--shadow-card);
 }
 
+/* 사이버펑크 빌딩과 바벨탑 ------------------------------------------- */
+.landmarks .houses-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; padding: 0 6%; }
+.house-cyber .house-wall {
+  margin-inline: 4.6%;
+  padding-top: 30px;
+  background:
+    linear-gradient(90deg, #7ff3ff, #7ff3ff) left / 4px 100% no-repeat,
+    linear-gradient(90deg, #ff8fe0, #ff8fe0) right / 4px 100% no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='44'%3E%3Crect x='16' y='14' width='22' height='10' rx='2' fill='%23ffe08a' fill-opacity='.85'/%3E%3Crect x='58' y='14' width='22' height='10' rx='2' fill='%237ff3ff' fill-opacity='.6'/%3E%3Crect x='0' y='40' width='96' height='2' fill='%23ff8fe0' fill-opacity='.25'/%3E%3C/svg%3E") center 6px / 96px 44px repeat,
+    #4b5179;
+}
+.house-cyber .house-tape { background: rgba(255, 143, 224, 0.55); }
+.house-cyber .house-door { width: 84px; height: 58px; border-radius: 3px 3px 0 0; background: #353a5e; box-shadow: inset 0 4px 0 #7ff3ff; }
+.tower-qr { width: 150px; height: 150px; padding: 8px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--color-border-default); }
+.house-text.tower-url { margin-top: 12px; color: var(--color-text-accent); font-size: 13px; font-weight: 600; word-break: break-all; }
+.tower-blink { animation: tower-blink 1.4s steps(2, jump-none) infinite; }
+@keyframes tower-blink { 50% { opacity: 0.25; } }
+.tower-sign { animation: tower-glow 2.4s ease-in-out infinite; }
+@keyframes tower-glow { 50% { opacity: 0.6; } }
+.house-babel .house-wall {
+  padding-top: 30px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 58px, #c8a878 58px 64px),
+    repeating-linear-gradient(-14deg, transparent 0 70px, rgba(217, 189, 140, 0.55) 70px 76px),
+    #f1e2c2;
+}
+.house-babel .house-tape { background: rgba(200, 168, 120, 0.45); }
+.house-babel .house-icon { color: #c8a878; }
+.house-babel .house-door { width: 92px; height: 70px; border-radius: 46px 46px 0 0; background: #8a7458; }
+.house-babel .pi-download { margin-top: 18px; }
+@media (prefers-reduced-motion: reduce) { .tower-blink, .tower-sign { animation: none; } }
+
 /* 5. QR · 문서 ------------------------------------------------------- */
 .pi-last { padding-top: 0; padding-bottom: 72px; }
-.pi-last-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); }
-.pi-qr { display: flex; align-items: center; gap: var(--space-8); }
-.pi-qr h4, .pi-doc h4 { margin: 0; }
-.pi-doc { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
-.pi-doc p { margin: var(--space-3) 0 0; }
-.pi-qr img { flex: none; width: 132px; height: 132px; padding: 8px; border-radius: var(--radius-lg); background: #fff; box-shadow: inset 0 0 0 1px var(--color-border-default); }
-.pi-card .pi-url { margin-top: var(--space-2); color: var(--color-text-accent); font-size: 13px; font-weight: 600; word-break: break-all; }
 .pi-download {
   display: inline-flex;
   align-items: center;
@@ -493,13 +518,13 @@
 /* 반응형 ------------------------------------------------------------- */
 @media (max-width: 960px) {
   .pi-section, .pi-night { padding: 72px 0; }
-  .pi-hero-grid, .pi-night-grid, .pi-last-grid { grid-template-columns: minmax(0, 1fr); }
+  .pi-hero-grid, .pi-night-grid { grid-template-columns: minmax(0, 1fr); }
   .pi-hero-grid { min-height: 0; }
   .pi-hero-stage { max-width: 560px; width: 100%; margin: 0 auto; }
   .fp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fp-item.is-wide, .fp-item.is-parts { grid-column: 1 / -1; }
   .fp-item:nth-child(n) { margin-top: 0; }
-  .houses-row { grid-template-columns: minmax(0, 1fr); gap: 56px; max-width: 420px; margin: 0 auto; }
+  .houses-row, .landmarks .houses-row { grid-template-columns: minmax(0, 1fr); gap: 56px; max-width: 420px; margin: 0 auto; padding: 0 12px; }
   .houses-ground { display: none; }
   .house { padding-bottom: 28px; background: linear-gradient(180deg, transparent calc(100% - 26px), #cdeab8 calc(100% - 26px) calc(100% - 12px), #e7d6bf calc(100% - 12px)); }
   .reg-body { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); min-height: 0; padding: 44px 32px 32px; }
@@ -530,7 +555,6 @@
   .fp-item.is-tier-parts .fp-slot { width: 76px; height: 96px; }
   .fp-item.is-tier-theme .fp-slot { width: 96px; height: 120px; }
   .fp-bubble { padding: 16px 20px; font-size: 14px; border-radius: 28px; }
-  .pi-qr { flex-direction: column; align-items: flex-start; }
 }
 
 .pi-software { overflow-x: clip; }
