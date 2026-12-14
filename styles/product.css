@@ -362,9 +362,14 @@
 .pi-swatches b { font-size: 13px; }
 .pi-swatches span { font-size: 11px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 .pi-type { padding: var(--space-4) 0; border-top: 1px solid var(--color-border-subtle); border-bottom: 1px solid var(--color-border-subtle); }
-.pi-card .pi-type-display { font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--color-text-primary); letter-spacing: -0.02em; }
-.pi-card .pi-type-meta { font-size: 12px; margin-bottom: var(--space-2); }
-.pi-card .pi-type-body { font-size: 15px; color: var(--color-text-primary); }
+.pi-type { display: grid; gap: var(--space-3); }
+.pi-type-row { display: flex; align-items: center; gap: var(--space-4); }
+.pi-card .pi-type-sample { flex: none; width: 140px; margin: 0; color: var(--color-text-primary); font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; }
+.pi-card .pi-type-sample.is-display { font-family: var(--font-display); font-weight: 700; }
+.pi-card .pi-type-sample.is-body { font-family: var(--font-sans); font-weight: 600; }
+.pi-card .pi-type-name { margin: 0; font-size: 13px; line-height: 1.45; color: var(--color-text-secondary); }
+.pi-type-name strong { color: var(--color-text-primary); font-weight: 700; }
+.pi-type-name span { display: block; color: var(--color-text-tertiary, #8a96a8); font-size: 12px; }
 .pi-components { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
 .pi-btn-sample { padding: 8px 18px; border-radius: var(--radius-button); background: var(--color-bg-accent); color: var(--color-text-inverse); font-size: 14px; font-weight: 600; }
 .pi-chip-sample { padding: 8px 14px; border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); font-size: 13px; }

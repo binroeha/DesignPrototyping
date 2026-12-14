@@ -150,9 +150,20 @@ export function ProductIntro() {
                 ))}
               </ul>
               <div className="pi-type">
-                <p className="pi-type-display">Aa 흔들리는 햇님</p>
-                <p className="pi-type-meta">GmarketSans, Display / Title / Eyebrow</p>
-                <p className="pi-type-body">Aa 가나다, Pretendard, Body / Label</p>
+                <div className="pi-type-row">
+                  <p className="pi-type-sample is-display">Aa 가나다</p>
+                  <p className="pi-type-name">
+                    <strong>GmarketSans</strong> Medium, Bold
+                    <span>Display, Title, Eyebrow</span>
+                  </p>
+                </div>
+                <div className="pi-type-row">
+                  <p className="pi-type-sample is-body">Aa 가나다</p>
+                  <p className="pi-type-name">
+                    <strong>Pretendard</strong> Regular, Medium, SemiBold
+                    <span>Body, Label</span>
+                  </p>
+                </div>
               </div>
               <div className="pi-components" aria-hidden="true">
                 <span className="t-eyebrow">- WORLD -</span>
