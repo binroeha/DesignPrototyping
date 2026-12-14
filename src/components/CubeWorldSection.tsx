@@ -6,7 +6,9 @@ import { PRODUCT } from '../product'
 import { loadCubeWorld, onCubeWorldProgress, type UnityInstance, type WorldState } from '../lib/cubeWorld'
 
 const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
-const ERA_NAMES = ['나무 시대', '나무집 시대', '중세 시대', '아파트 시대', '사이버펑크 시대', '???', '??????????']
+// 맨 앞은 태양이 켜지기 전의 황무지. 마지막 칸(???)은 폭발과 함께 ??????????로 바뀐다.
+const ERA_NAMES = ['생명이 없는 시대', '고대 시대', '나무집 시대', '중세 시대', '현대 시대', '사이버펑크 시대', '???']
+const ESCAPE_NAME = '??????????'
 type Phase = 'idle' | 'loading' | 'ready' | 'error'
 
 /** 이 각도 미만의 센서 기울기는 0으로 본다 */
@@ -224,7 +226,10 @@ export function CubeWorldSection({
   const sensorTiltPos = ((Math.max(-TILT_RANGE, Math.min(TILT_RANGE, sensorTilt)) + TILT_RANGE) / (TILT_RANGE * 2)) * 100
   const people = world?.people ?? 0
   // 처음엔 황무지: 태양이 한 번 켜지기 전까지는 인간·나무를 직접 놓을 수 없다.
-  const bloomed = world?.bloomed ?? true
+  const bloomed = world?.bloomed ?? false
+  // 표시용 단계: 0 생명이 없는 시대(황무지), 1~6 = Unity 시대 0~5. 탈출(6)은 ??? 칸에 그대로 머문다.
+  const eraStep = bloomed ? Math.min(era, 5) + 1 : 0
+  const eraLabel = era >= 6 || world?.escaping ? ESCAPE_NAME : ERA_NAMES[eraStep]
 
   return (
     <section
@@ -288,7 +293,7 @@ export function CubeWorldSection({
               <div className="cube-world-meter-head">
                 <span className="t-label">인조 태양</span>
                 <span className="t-label cube-world-number">
-                  {sunPercent}%{sunPercent < 3 && ' · 밤'}
+                  {sunPercent}%
                 </span>
               </div>
               <input
@@ -331,11 +336,11 @@ export function CubeWorldSection({
             <div className="cube-world-meter">
               <div className="cube-world-meter-head">
                 <span className="t-label">인류의 진화</span>
-                <span className="t-label cube-world-number">{ERA_NAMES[era]}</span>
+                <span className="t-label cube-world-number">{eraLabel}</span>
               </div>
               <ol className="cube-world-eras" aria-label="시대 순서">
                 {ERA_NAMES.map((name, i) => (
-                  <li key={name} className={i < era ? 'is-done' : i === era ? 'is-now' : undefined} title={name} />
+                  <li key={name} className={i < eraStep ? 'is-done' : i === eraStep ? 'is-now' : undefined} title={name} />
                 ))}
               </ol>
             </div>
