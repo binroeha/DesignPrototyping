@@ -126,12 +126,12 @@ const SPEAKERS: Speaker[] = [
     tier: "font",
     intro: (
       <>
-        머리말은 내 담당이야, 난 <em>아이브로</em>.
+        머리말은 내 담당이다.
       </>
     ),
     say: (
       <>
-        GmarketSans Medium에 Accent 색, 양옆엔 줄표!
+        GmarketSans Medium(파란색)에 Accent의 색을 사용한다.
         <span className="fp-sample is-eyebrow">- WORLD -</span>
         <span className="fp-meta">Eyebrow 18px</span>
       </>
