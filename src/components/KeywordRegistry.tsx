@@ -42,16 +42,16 @@ export const KEYWORDS: {
   },
   {
     no: '02',
-    word: '햇님',
-    en: 'SUN',
+    word: '자연스러운 밝기 조절',
+    en: 'SOFT LIGHT',
     element: 'LED 스트립 · 반투명 아크릴 · 아두이노',
-    summary: '상자 천장의 LED가 작은 해가 되어, 흔들림에 따라 밝기를 바꾼다.',
+    summary: '흔들림의 크기에 맞춰 LED 밝기가 툭 끊기지 않고 부드럽게 오르내린다.',
     rows: [
       ['광원', '상자 천장에 두른 LED 스트립'],
       ['확산', '반투명 아크릴 판으로 은은하게 퍼지는 빛'],
-      ['제어', '아두이노 우노 · 9V 배터리'],
+      ['제어', '아두이노 우노가 기울기에 맞춰 밝기를 천천히 보정'],
     ],
-    tags: ['빛', '밝기', '아침'],
+    tags: ['은은함', '밝기', '부드러움'],
     photos: [
       { src: 'led.webp', alt: '상자 천장에서 빛나는 LED' },
       { src: 'circuit.webp', alt: '아두이노 우노와 LED 스트립, 센서를 연결한 회로' },
@@ -61,12 +61,12 @@ export const KEYWORDS: {
   },
   {
     no: '03',
-    word: '상자 속 세계',
-    en: 'WORLD',
-    element: '반투명 큐브 · 블루투스 · 웹 게임',
-    summary: '실제 상자를 기울이면 화면 속 상자 세계도 같은 각도로 기울어진다.',
+    word: '상자',
+    en: 'BOX',
+    element: '반투명 아크릴 큐브 · 블루투스 · 웹 게임',
+    summary: '빛을 담는 반투명 상자가 화면 속에서는 하나의 작은 세계가 된다.',
     rows: [
-      ['형태', '반투명 아크릴 큐브 = 하나의 작은 세계'],
+      ['형태', '알루미늄 프레임으로 모서리를 잡은 반투명 아크릴 큐브'],
       ['통신', '블루투스 모듈로 기울기를 웹에 실시간 전송'],
       ['화면', 'Unity WebGL로 만든 상자 속 세계'],
     ],
@@ -80,7 +80,7 @@ export const KEYWORDS: {
   },
 ]
 
-const ICONS = [
+export const KEYWORD_ICONS = [
   // 흔들림: 그네
   <svg key="swing" viewBox="0 0 48 48" aria-hidden="true">
     <path d="M8 40 18 8h12l10 32M14 8h20" />
@@ -132,7 +132,7 @@ export function KeywordRegistry() {
             tabIndex={i === active ? 0 : -1}
             onClick={() => select(i)}
           >
-            {ICONS[i]}
+            {KEYWORD_ICONS[i]}
             <span className="reg-tab-text">
               <b>{item.no}</b>
               {item.word}
@@ -154,7 +154,7 @@ export function KeywordRegistry() {
         </div>
 
         <div className="reg-info" key={`i-${active}`}>
-          <h4 className="reg-name">
+          <h4 className={k.word.length > 6 ? 'reg-name is-long' : 'reg-name'}>
             {k.word}
             <span>{k.en}</span>
           </h4>

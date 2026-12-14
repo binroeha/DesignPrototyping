@@ -1,6 +1,7 @@
 import { PRODUCT } from '../product'
 import '../../styles/product.css'
 import { KEYWORDS, KeywordRegistry } from './KeywordRegistry'
+import { FeatureHouses } from './FeatureHouses'
 
 /*
  * 제품 소개 화면 — 조립 장면(hero)과 상자 속 세계(world) 사이.
@@ -10,26 +11,7 @@ import { KEYWORDS, KeywordRegistry } from './KeywordRegistry'
 const asset = (name: string) => `${import.meta.env.BASE_URL}product/${name}`
 const SITE_URL = 'https://binroeha.github.io/DesignPrototyping/'
 
-const FEATURES = [
-  {
-    no: '01',
-    from: '흔들림',
-    title: '세계 기울이기',
-    text: '램프를 기울이면 상자 속 세계가 같은 각도로 기울고, 인간·나무·바위가 비탈을 따라 굴러간다. 3° 미만의 작은 떨림은 무시한다.',
-  },
-  {
-    no: '02',
-    from: '햇님',
-    title: '태양과 생명',
-    text: '태양의 밝기에 따라 하늘이 밤에서 낮으로 바뀐다. 태양이 처음 켜지는 순간 황무지에 풀과 나무가 돋고 인간이 내려온다.',
-  },
-  {
-    no: '03',
-    from: '상자 속 세계',
-    title: '인류의 진화',
-    text: '살아남은 인간들이 원시 시대부터 사이버펑크 시대, 그리고 ??? 시대까지 문명을 쌓아 올린다.',
-  },
-]
+const FLOW = ['램프', '아두이노', '블루투스', 'CoolTerm', 'Supabase', '웹']
 
 const SWATCHES = [
   { name: 'Accent', hex: '#336CA5' },
@@ -117,19 +99,24 @@ export function ProductIntro() {
         <div className="pi-wrap">
           <header className="pi-head">
             <p className="t-eyebrow">- SOFTWARE -</p>
-            <h3 id="pi-software" className="t-title">하드웨어와 이어지는 소프트웨어</h3>
+            <h3 id="pi-software" className="t-title">소프트웨어</h3>
           </header>
 
-          <ol className="pi-flow" aria-label="연결 흐름">
-            <li><strong>램프</strong><span>기울기 센서</span></li>
-            <li><strong>블루투스</strong><span>실시간 전송</span></li>
-            <li><strong>웹</strong><span>초당 수십 번 갱신</span></li>
-            <li><strong>상자 속 세계</strong><span>같은 각도로 기울기</span></li>
+          <ol className="pi-flow" aria-label="연결 흐름: 램프, 아두이노, 블루투스, CoolTerm, Supabase, 웹">
+            {FLOW.map((name, i) => (
+              <li key={name}>
+                {i > 0 && (
+                  <svg className="pi-flow-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                )}
+                <strong>{name}</strong>
+              </li>
+            ))}
           </ol>
 
           <div className="pi-soft-grid">
             <article className="pi-card pi-card-ui">
-              <span className="pi-tag">MAIN UI</span>
               <h4>메인 UI — 상자 속 세계</h4>
               <img src={asset("ui-world.webp")} alt="상자 속 세계 게임 화면" width={1440} height={900} loading="lazy" />
               <p>
@@ -139,7 +126,6 @@ export function ProductIntro() {
             </article>
 
             <article className="pi-card">
-              <span className="pi-tag">THEME</span>
               <h4>디자인 테마 — 맑은 하늘의 작은 세계</h4>
               <div className="pi-theme-sample" aria-hidden="true">
                 <span />
@@ -153,7 +139,6 @@ export function ProductIntro() {
             </article>
 
             <article className="pi-card">
-              <span className="pi-tag">DESIGN SYSTEM</span>
               <h4>디자인 시스템 요소</h4>
               <ul className="pi-swatches">
                 {SWATCHES.map((s) => (
@@ -178,16 +163,7 @@ export function ProductIntro() {
           </div>
 
           <h4 className="pi-sub">키워드에서 파생된 기능</h4>
-          <ol className="pi-features">
-            {FEATURES.map((f) => (
-              <li key={f.no} className="pi-feature">
-                <span className="pi-feature-no">{f.no}</span>
-                <p className="pi-feature-from">#{f.from}</p>
-                <h5>{f.title}</h5>
-                <p>{f.text}</p>
-              </li>
-            ))}
-          </ol>
+          <FeatureHouses />
         </div>
       </section>
 
