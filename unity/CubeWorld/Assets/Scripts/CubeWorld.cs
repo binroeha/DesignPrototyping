@@ -343,7 +343,13 @@ public class CubeWorld : MonoBehaviour
         float targetLevel = SunFallen ? 0f : sunHeld;
         SunLevel = Mathf.Lerp(SunLevel, targetLevel, 1f - Mathf.Exp(-dt * 5f));
         ApplySun();
-        if (!Bloomed && !SunFallen && SunLevel > BloomAtSun) Bloom();
+        // 빛을 2초 이상 이어서 쬐어야 황무지에 생명이 깨어난다. 중간에 꺼지면 처음부터 다시 센다.
+        if (!Bloomed && !SunFallen && SunLevel > BloomAtSun)
+        {
+            litSeconds += dt;
+            if (litSeconds >= BloomAfterSeconds) Bloom();
+        }
+        else litSeconds = 0f;
 
         if (!Exploded) ContainEscapees();
 
@@ -814,6 +820,8 @@ public class CubeWorld : MonoBehaviour
     static readonly Color BarrenColor = Hex("#cbb894");
     static readonly Color GrassColor = Hex("#a8d98a");
     const float BloomAtSun = 0.06f;
+    const float BloomAfterSeconds = 2f;
+    float litSeconds;
     public bool Bloomed { get; private set; }
     Coroutine bloomRoutine;
     readonly List<Coroutine> sprouts = new();
@@ -822,6 +830,7 @@ public class CubeWorld : MonoBehaviour
     void SetBarren()
     {
         Bloomed = false;
+        litSeconds = 0f;
         if (bloomRoutine != null) StopCoroutine(bloomRoutine);
         bloomRoutine = null;
         foreach (var c in sprouts) if (c != null) StopCoroutine(c);
