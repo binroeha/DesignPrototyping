@@ -413,7 +413,6 @@ a { color: inherit; text-decoration: none; }
   z-index: -1;
   border-radius: 9px 0 0 9px;
   background: var(--loc-bg);
-  box-shadow: var(--shadow-sm);
   transform: skewX(-19deg);
   transform-origin: bottom left;
   transition: background 300ms ease;
