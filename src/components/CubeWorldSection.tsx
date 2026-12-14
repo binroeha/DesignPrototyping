@@ -384,12 +384,12 @@ export function CubeWorldSection({
                 무중력
               </button>
               <button className="t-label cube-world-action is-wide" type="button" onClick={() => send('CycleCamera')} disabled={!ready}>
-                시점 · {CAMERA_LABELS[world?.camera ?? 0]}
+                시점, {CAMERA_LABELS[world?.camera ?? 0]}
               </button>
             </div>
           </section>
 
-          <p className="t-caption cube-world-copy">© 2026 {PRODUCT.name} · Design Prototyping</p>
+          <p className="t-caption cube-world-copy">© 2026 {PRODUCT.name}, Design Prototyping</p>
         </aside>
       </div>
     </section>

@@ -16,7 +16,7 @@ export const KEYWORDS: {
   element: string
   summary: string
   rows: [string, string][]
-  tags: string[]
+  story: string
   photos: Photo[]
   visual: { src: string; kind: 'cutout' | 'game' }
 }[] = [
@@ -24,38 +24,39 @@ export const KEYWORDS: {
     no: '01',
     word: '흔들림',
     en: 'SWING',
-    element: '그네 구조 프레임 · 경첩 · 자이로 센서',
+    element: '그네 구조 프레임, 경첩, 자이로 센서',
     summary: 'A자 프레임에 상자를 매달아, 손끝으로 밀면 그네처럼 앞뒤로 흔들린다.',
     rows: [
       ['구조', '알루미늄 프로파일 A자 프레임'],
-      ['경첩', '3D 프린팅 회전축 · 흰색 축 캡'],
+      ['경첩', '3D 프린팅 회전축, 흰색 축 캡'],
       ['센서', '자이로 센서가 흔들린 각도를 실시간으로 측정'],
     ],
-    tags: ['그네', '회전축', '기울기'],
+    story:
+      '그네의 회전축은 3D 프린팅으로 직접 설계해 출력했고, 흰색 축 캡이 프로파일 끝을 감싸 손에 닿는 모서리를 둥글게 만든다. 상자를 밀면 자이로 센서가 기울어진 각도를 읽어 빛과 화면 속 세계로 보낸다.',
     photos: [
       { src: 'pivot.webp', alt: '프레임 꼭대기의 흰색 회전축 캡' },
       { src: 'hinge-cad-1.webp', alt: '경첩 부품 3D 모델: 회전축 핀과 흡착판', contain: true },
       { src: 'hinge-cad-2.webp', alt: '경첩 축 캡 3D 모델', contain: true },
-      { src: 'hand.webp', alt: '손으로 상자를 기울이는 모습' },
     ],
     visual: { src: 'lamp-front.webp', kind: 'cutout' },
   },
   {
     no: '02',
     word: '자연스러운 밝기 조절',
-    en: 'SOFT LIGHT',
-    element: 'LED 스트립 · 반투명 아크릴 · 아두이노',
+    en: 'Smooth Brightness Adjustment',
+    element: 'LED 스트립, 반투명 아크릴, 아두이노',
     summary: '흔들림의 크기에 맞춰 LED 밝기가 툭 끊기지 않고 부드럽게 오르내린다.',
     rows: [
       ['광원', '상자 천장에 두른 LED 스트립'],
       ['확산', '반투명 아크릴 판으로 은은하게 퍼지는 빛'],
       ['제어', '아두이노 우노가 기울기에 맞춰 밝기를 천천히 보정'],
     ],
-    tags: ['은은함', '밝기', '부드러움'],
+    story:
+      '아두이노 우노는 센서 값이 갑자기 튀어도 밝기를 한 번에 바꾸지 않고 조금씩 따라가도록 보정한다. 그래서 상자를 크게 흔들어도 빛은 해가 뜨고 지듯 천천히 밝아지고 어두워진다.',
     photos: [
       { src: 'led.webp', alt: '상자 천장에서 빛나는 LED' },
       { src: 'circuit.webp', alt: '아두이노 우노와 LED 스트립, 센서를 연결한 회로' },
-      { src: 'battery.webp', alt: '프레임 위의 9V 배터리와 스위치' },
+      { src: 'hand.webp', alt: '손으로 기울인 상자에서 번지는 빛' },
     ],
     visual: { src: 'lamp-night.webp', kind: 'cutout' },
   },
@@ -63,14 +64,15 @@ export const KEYWORDS: {
     no: '03',
     word: '상자',
     en: 'BOX',
-    element: '반투명 아크릴 큐브 · 블루투스 · 웹 게임',
+    element: '반투명 아크릴 큐브, 블루투스, 웹 게임',
     summary: '빛을 담는 반투명 상자가 화면 속에서는 하나의 작은 세계가 된다.',
     rows: [
       ['형태', '알루미늄 프레임으로 모서리를 잡은 반투명 아크릴 큐브'],
       ['통신', '블루투스 모듈로 기울기를 웹에 실시간 전송'],
       ['화면', 'Unity WebGL로 만든 상자 속 세계'],
     ],
-    tags: ['황무지', '생명', '문명'],
+    story:
+      '상자의 모서리는 알루미늄 프레임이 잡아 주고, 면은 반투명 아크릴로 채워 안쪽의 빛이 밖으로 은은하게 번진다. 같은 상자가 웹 화면 속에도 그대로 들어 있어, 실제 상자를 기울이면 화면 속 상자 세계도 함께 기울어진다.',
     photos: [
       { src: 'game-barren.webp', alt: '태양이 켜지기 전 밤의 황무지' },
       { src: 'game-day.webp', alt: '태양이 켜져 생명이 깨어난 상자 속 세계' },
@@ -142,7 +144,6 @@ export function KeywordRegistry() {
       </div>
 
       <div className="reg-body" id="pi-reg-panel" role="tabpanel" aria-labelledby={`pi-tab-${active}`}>
-        <span className="reg-barcode" aria-hidden="true" />
         <span className="reg-watermark" aria-hidden="true">{k.no}</span>
 
         <div className="reg-photo" key={`p-${active}-${photo}`}>
@@ -168,11 +169,7 @@ export function KeywordRegistry() {
               </div>
             ))}
           </dl>
-          <ul className="reg-tags" aria-label="키워드 태그">
-            {k.tags.map((t) => (
-              <li key={t}>#{t}</li>
-            ))}
-          </ul>
+          <p className="reg-story">{k.story}</p>
         </div>
 
         <div className={`reg-visual is-${k.visual.kind}`} aria-hidden="true" key={`v-${active}`}>

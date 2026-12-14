@@ -8,21 +8,21 @@ import { KEYWORD_ICONS } from './KeywordRegistry'
 const HOUSES = [
   {
     kind: 'wood',
-    era: '고대 시대 · 나무집',
+    era: '고대 시대, 나무집',
     from: '흔들림',
     title: '세계 기울이기',
-    text: '램프를 기울이면 상자 속 세계가 같은 각도로 기울고, 인간·나무·바위가 비탈을 따라 굴러간다.',
+    text: '램프를 기울이면 상자 속 세계가 같은 각도로 기울고, 인간, 나무, 바위가 비탈을 따라 굴러간다.',
   },
   {
     kind: 'medieval',
-    era: '중세 시대 · 성채 집',
+    era: '중세 시대, 성채 집',
     from: '자연스러운 밝기 조절',
     title: '태양과 낮밤',
     text: '상자 속 태양이 부드럽게 밝아지고 어두워지며 하늘이 밤에서 낮으로 바뀐다. 처음 해가 뜨면 황무지에 생명이 깨어난다.',
   },
   {
     kind: 'modern',
-    era: '현대 시대 · 아파트',
+    era: '현대 시대, 아파트',
     from: '상자',
     title: '인류의 진화',
     text: '상자 하나가 하나의 세계가 된다. 인간들이 원시 시대부터 ??? 시대까지 상자 안에서 문명을 쌓아 올린다.',
@@ -75,7 +75,7 @@ export function FeatureHouses() {
                 <span className="house-icon" aria-hidden="true">
                   {KEYWORD_ICONS[i]}
                 </span>
-                <p className="house-from">#{h.from}</p>
+                <p className="house-from">{h.from}</p>
                 <p className="house-text">{h.text}</p>
                 <h5 className="house-title">{h.title}</h5>
               </div>

@@ -120,7 +120,7 @@ export function ProductIntro() {
               <h4>메인 UI — 상자 속 세계</h4>
               <img src={asset("ui-world.webp")} alt="상자 속 세계 게임 화면" width={1440} height={900} loading="lazy" />
               <p>
-                왼쪽은 실제 램프와 같은 모양의 3D 상자, 오른쪽은 태양·센서 기울기·인류의 진화와 세계 조작을 모은
+                왼쪽은 실제 램프와 같은 모양의 3D 상자, 오른쪽은 태양, 센서 기울기, 인류의 진화와 세계 조작을 모은
                 패널. 스크롤 없이 한 화면에 모두 보인다.
               </p>
             </article>
@@ -133,7 +133,7 @@ export function ProductIntro() {
                 <span />
               </div>
               <p>
-                하늘색에서 옅은 분홍으로 번지는 그라데이션과 흰 삼각 패턴, 파스텔 톤의 별·태양·나무·돌·인간 도형.
+                하늘색에서 옅은 분홍으로 번지는 그라데이션과 흰 삼각 패턴, 파스텔 톤의 별, 태양, 나무, 돌, 인간 도형.
                 블루 아카이브 공식 웹사이트의 밝고 가벼운 분위기를 참고했다.
               </p>
             </article>
@@ -151,13 +151,13 @@ export function ProductIntro() {
               </ul>
               <div className="pi-type">
                 <p className="pi-type-display">Aa 흔들리는 햇님</p>
-                <p className="pi-type-meta">GmarketSans · Display / Title / Eyebrow</p>
-                <p className="pi-type-body">Aa 가나다 — Pretendard · Body / Label</p>
+                <p className="pi-type-meta">GmarketSans, Display / Title / Eyebrow</p>
+                <p className="pi-type-body">Aa 가나다 — Pretendard, Body / Label</p>
               </div>
               <div className="pi-components" aria-hidden="true">
                 <span className="t-eyebrow">- WORLD -</span>
                 <span className="pi-btn-sample">버튼</span>
-                <span className="pi-chip-sample">카드 · 10px</span>
+                <span className="pi-chip-sample">카드, 10px</span>
               </div>
             </article>
           </div>
@@ -167,7 +167,7 @@ export function ProductIntro() {
         </div>
       </section>
 
-      {/* 5. 모바일 QR · 디자인 시스템 문서 */}
+      {/* 5. 모바일 QR, 디자인 시스템 문서 */}
       <section className="pi-section pi-last" aria-label="모바일과 디자인 시스템 문서">
         <div className="pi-wrap pi-last-grid">
           <article className="pi-card pi-qr">
@@ -183,7 +183,7 @@ export function ProductIntro() {
             <span className="pi-tag">DOCUMENT</span>
             <h4>디자인 시스템 문서</h4>
             <p>
-              블루 아카이브 공식 웹사이트(bluearchive.nexon.com)를 분석해 정리한 색·타이포그래피·간격·컴포넌트 규칙.
+              블루 아카이브 공식 웹사이트(bluearchive.nexon.com)를 분석해 정리한 색, 타이포그래피, 간격, 컴포넌트 규칙.
               이 사이트의 모든 화면이 이 문서를 따른다.
             </p>
             <a className="pi-download" href={pdf} download="디자인프로토타입핑 디자인시스템.pdf">
