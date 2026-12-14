@@ -1,29 +1,14 @@
 import { PRODUCT } from '../product'
 import '../../styles/product.css'
 import { KEYWORDS, KeywordRegistry } from './KeywordRegistry'
-import { FeatureHouses } from './FeatureHouses'
 
 /*
  * 제품 소개 화면 — 조립 장면(hero)과 상자 속 세계(world) 사이.
- * 컨셉 → 키워드 3개(이어진 요소·디테일) → 실제 제품 → 하드웨어와 이어지는 소프트웨어 → 모바일 QR·디자인 시스템 문서.
+ * 컨셉 → 키워드 3개(이어진 요소·디테일) → 실제 제품 → 상자 속에 뜨는 해.
  */
 
 const asset = (name: string) => `${import.meta.env.BASE_URL}product/${name}`
-const SITE_URL = 'https://binroeha.github.io/DesignPrototyping/'
-
-const FLOW = ['램프', '아두이노', '블루투스', 'CoolTerm', 'Supabase', '웹']
-
-const SWATCHES = [
-  { name: 'Accent', hex: '#336CA5' },
-  { name: 'Brand', hex: '#99D1FA' },
-  { name: 'Soft', hex: '#DAEEFD' },
-  { name: 'Pink', hex: '#FD8DA2' },
-  { name: 'Sun', hex: '#FFC94D' },
-  { name: 'Text', hex: '#111111' },
-]
-
 export function ProductIntro() {
-  const pdf = `${import.meta.env.BASE_URL}design-system.pdf`
   return (
     <div className="pi" id="product">
       {/* 1. 컨셉 */}
@@ -94,107 +79,7 @@ export function ProductIntro() {
         </div>
       </section>
 
-      {/* 4. 하드웨어와 이어지는 소프트웨어 (B트랙) */}
-      <section className="pi-section" aria-labelledby="pi-software">
-        <div className="pi-wrap">
-          <header className="pi-head">
-            <p className="t-eyebrow">- SOFTWARE -</p>
-            <h3 id="pi-software" className="t-title">소프트웨어</h3>
-          </header>
-
-          <ol className="pi-flow" aria-label="연결 흐름: 램프, 아두이노, 블루투스, CoolTerm, Supabase, 웹">
-            {FLOW.map((name, i) => (
-              <li key={name}>
-                {i > 0 && (
-                  <svg className="pi-flow-arrow" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M9 6l6 6-6 6" />
-                  </svg>
-                )}
-                <strong>{name}</strong>
-              </li>
-            ))}
-          </ol>
-
-          <div className="pi-soft-grid">
-            <article className="pi-card pi-card-ui">
-              <h4>메인 UI</h4>
-              <img src={asset("ui-world.webp")} alt="상자 속 세계 게임 화면" width={1440} height={900} loading="lazy" />
-              <p>
-                왼쪽에는 실제 램프와 같은 모양의 3D 상자가 있고, 오른쪽에는 태양, 센서 기울기, 인류의 진화와 세계
-                조작을 모은 패널이 있다. 스크롤 없이 한 화면에 모두 보인다.
-              </p>
-            </article>
-
-            <article className="pi-card">
-              <h4>디자인 테마</h4>
-              <div className="pi-theme-sample" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-              </div>
-              <p>
-                하늘색에서 옅은 분홍으로 번지는 그라데이션과 흰 삼각 패턴, 파스텔 톤의 별, 태양, 나무, 돌, 인간 도형을 사용했다.
-                블루 아카이브 공식 웹사이트의 밝고 가벼운 분위기를 참고했다.
-              </p>
-            </article>
-
-            <article className="pi-card">
-              <h4>디자인 시스템 요소</h4>
-              <ul className="pi-swatches">
-                {SWATCHES.map((s) => (
-                  <li key={s.hex}>
-                    <i style={{ background: s.hex }} />
-                    <b>{s.name}</b>
-                    <span>{s.hex}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="pi-type">
-                <div className="pi-type-row">
-                  <p className="pi-type-sample is-display">Aa 가나다</p>
-                  <p className="pi-type-name">
-                    <strong>GmarketSans</strong> Medium, Bold
-                    <span>Display, Title, Eyebrow</span>
-                  </p>
-                </div>
-                <div className="pi-type-row">
-                  <p className="pi-type-sample is-body">Aa 가나다</p>
-                  <p className="pi-type-name">
-                    <strong>Pretendard</strong> Regular, Medium, SemiBold
-                    <span>Body, Label</span>
-                  </p>
-                </div>
-              </div>
-              <div className="pi-components" aria-hidden="true">
-                <span className="t-eyebrow">- WORLD -</span>
-                <span className="pi-btn-sample">버튼</span>
-                <span className="pi-chip-sample">카드, 10px</span>
-              </div>
-            </article>
-          </div>
-
-          <FeatureHouses />
-        </div>
-      </section>
-
-      {/* 5. 모바일 QR, 디자인 시스템 문서 */}
-      <section className="pi-section pi-last" aria-label="모바일과 디자인 시스템 문서">
-        <div className="pi-wrap pi-last-grid">
-          <article className="pi-card pi-qr">
-            <img src={asset('qr.svg')} alt={`모바일 접속 QR 코드: ${SITE_URL}`} />
-            <div>
-              <h4>휴대폰으로 보기</h4>
-              <p className="pi-url">{SITE_URL.replace('https://', '')}</p>
-            </div>
-          </article>
-          <article className="pi-card pi-doc">
-            <h4>디자인 시스템 문서</h4>
-            <p>이 사이트는 블루 아카이브 공식 웹사이트(bluearchive.nexon.com)를 분석해 정리한 디자인시스템 문서를 따른다.</p>
-            <a className="pi-download" href={pdf} download="디자인프로토타입핑 디자인시스템.pdf">
-              <span aria-hidden="true">↓</span> 디자인 시스템 PDF 내려받기
-            </a>
-          </article>
-        </div>
+      <section className="pi-section pi-last" aria-label="다음 화면 안내">
         <p className="pi-next" aria-hidden="true">
           아래로 계속 내리면 상자 속 세계로
           <svg viewBox="0 0 24 24">

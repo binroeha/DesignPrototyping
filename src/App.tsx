@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PageTransition, TRANSITION_CLASS, type TransitionRun } from './components/PageTransition'
 import { GateHint } from './components/GateHint'
-import { LocationBand } from './components/LocationBand'
+import { LocationBand, SCREEN_ORDER as ORDER, type Screen } from './components/LocationBand'
 import { CubeWorldSection } from './components/CubeWorldSection'
 import { ProductIntro } from './components/ProductIntro'
+import { SoftwarePage } from './components/SoftwarePage'
 import { HERO_STOP_RAW, heroProgress, jumpToHeroProgress } from './lib/sunScroll'
 import { canScrollInside, useEdgeGate, type GateDir } from './lib/useEdgeGate'
 import { connectSensor, disconnectSensor, setLedPower } from './lib/device'
@@ -16,13 +17,12 @@ const SunSwingScene = lazy(() =>
 )
 
 /*
- * 화면은 세 개이고, 한 번에 하나만 문서에 놓인다 (다른 화면이 위아래로 비치지 않게).
+ * 화면은 네 개이고, 한 번에 하나만 문서에 놓인다 (다른 화면이 위아래로 비치지 않게).
  *   hero   스크롤 조립 장면. 끝까지 내린 뒤 한 번 더 충분히 밀면 → intro
  *   intro  제품 소개. 맨 아래에서 더 밀면 → world, 맨 위에서 더 올리면 → hero의 끝(정지 상태)
- *   world  상자 속 세계. 맨 위에서 한 번 더 충분히 올리면 → intro의 맨 아래
+ *   world  상자 속 세계. 맨 위에서 더 올리면 → intro의 맨 아래, 맨 아래에서 더 내리면 → software
+ *   software  소프트웨어. 맨 위에서 더 올리면 → world
  */
-type Screen = 'hero' | 'intro' | 'world'
-const ORDER: Screen[] = ['hero', 'intro', 'world']
 
 const maxScroll = () => document.documentElement.scrollHeight - window.innerHeight
 
@@ -92,10 +92,11 @@ export default function App() {
     (dir: GateDir, target: EventTarget | null) => {
       if (screen === 'hero') return dir === 'down' && window.scrollY >= maxScroll() - 2
       if (screen === 'intro') return dir === 'down' ? window.scrollY >= maxScroll() - 2 : window.scrollY <= 2
-      if (dir !== 'up' || window.scrollY > 2) return false
-      // 게임 화면을 끄는 손짓과, 아직 위로 스크롤할 수 있는 패널 안에서는 넘어가지 않는다.
+      if (screen === 'software') return dir === 'up' && window.scrollY <= 2
+      if (dir === 'up' ? window.scrollY > 2 : window.scrollY < maxScroll() - 2) return false
+      // 게임 화면을 끄는 손짓과, 아직 스크롤할 수 있는 패널 안에서는 넘어가지 않는다.
       if (target instanceof Element && target.closest('.cube-world-drag')) return false
-      return !canScrollInside(target, 'up')
+      return !canScrollInside(target, dir)
     },
     [screen],
   )
@@ -211,6 +212,8 @@ export default function App() {
             void setLedPower(false)
           }}
         />
+
+        {screen === 'software' && <SoftwarePage />}
       </main>
 
       <LocationBand screen={screen} hold={transition !== null} onNavigate={(next) => goTo(next, 'start')} />
@@ -224,8 +227,11 @@ export default function App() {
           <GateHint dir="down" amount={gate.dir === 'down' ? gate.amount : 0} visible={gate.dir === 'down'} />
         </>
       )}
-      {screen === 'world' && (
+      {(screen === 'world' || screen === 'software') && (
         <GateHint dir="up" amount={gate.dir === 'up' ? gate.amount : 0} visible={gate.dir === 'up'} />
+      )}
+      {screen === 'world' && (
+        <GateHint dir="down" amount={gate.dir === 'down' ? gate.amount : 0} visible={gate.dir === 'down'} />
       )}
     </>
   )

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 
-export type Screen = 'hero' | 'intro' | 'world'
+export type Screen = 'hero' | 'intro' | 'world' | 'software'
 
 export const SCREEN_NAMES: Record<Screen, string> = {
   hero: '메인',
   intro: '제품 소개',
   world: '상자 속 세계',
+  software: '소프트웨어',
 }
 
-const ORDER: Screen[] = ['hero', 'intro', 'world']
+export const SCREEN_ORDER: Screen[] = ['hero', 'intro', 'world', 'software']
 /** 화면이 바뀐 뒤 이름까지 다 보여 주는 시간 */
 const SHOW_MS = 2000
 
@@ -66,7 +67,7 @@ export function LocationBand({
     }
   }, [open])
 
-  const others = ORDER.filter((s) => s !== screen)
+  const others = SCREEN_ORDER.filter((s) => s !== screen)
 
   return (
     <nav ref={root} className={`loc${shown || open ? ' is-shown' : ''}${open ? ' is-open' : ''}`} aria-label="현재 위치">
