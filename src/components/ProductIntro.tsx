@@ -68,7 +68,8 @@ export function ProductIntro() {
             <p className="t-body">
               알루미늄 프로파일로 짠 프레임에 3D 프린팅 경첩을 달아 상자를 매달았다. 상자는 반투명 아크릴 큐브로
               감싸 천장에 두른 LED 스트립의 빛을 고르게 퍼뜨리고, 아두이노 우노가 기울기 센서로 읽은 각도에 맞춰
-              밝기를 조절한다. 9V 배터리로 전원을 공급해 선 없이 움직인다.
+              밝기를 조절한다. 기울기 값은 블루투스 모듈을 통해 웹으로 실시간 전송되고, 9V 배터리로 전원을 공급해 선
+              없이 움직인다.
             </p>
             <figure className="pi-night-detail">
               <img src={asset('battery.webp')} alt="프레임 위에 배치한 배터리 단자" loading="lazy" />
