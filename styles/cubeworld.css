@@ -180,8 +180,29 @@
   .cube-world { height: 100dvh; padding: var(--space-6); }
   .cube-world-inner { height: 100%; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-6); }
   .cube-world-stage { height: 100%; min-height: 0; }
-  .cube-world-panel { overflow-y: auto; }
-  .cube-world-header .t-title { font-size: 32px; }
+  /* 오른쪽 패널은 스크롤 없이 한눈에 들어오게 촘촘하게 */
+  .cube-world-panel { gap: var(--space-3); overflow-y: auto; }
+  .cube-world-header { gap: var(--space-1); }
+  .cube-world-header .t-eyebrow { font-size: 15px; }
+  .cube-world-header .t-title { font-size: 28px; }
+  .cube-world-card { padding: var(--space-4) var(--space-4); }
+  .cube-world-card .card-divider { margin: var(--space-3) 0; }
+  .cube-world-actions { gap: 6px; }
+  .cube-world-action { min-height: 40px; }
+  .cube-world-stepper button { width: 40px; height: 40px; }
+  .cube-world-copy { margin-top: auto; padding: 0; }
+}
+/* 키가 작은 화면에서는 조금 더 줄인다 */
+@media (min-width: 1024px) and (max-height: 720px) {
+  .cube-world { padding: var(--space-4); }
+  .cube-world-inner { gap: var(--space-4); }
+  .cube-world-panel { gap: var(--space-2); }
+  .cube-world-header .t-title { font-size: 24px; }
+  .cube-world-card { padding: var(--space-3) var(--space-4); }
+  .cube-world-card .card-divider { margin: var(--space-2) 0; }
+  .cube-world-meter { gap: var(--space-1); }
+  .cube-world-action { min-height: 34px; }
+  .cube-world-stepper button { width: 34px; height: 34px; }
 }
 
 /* 세계 기울기: 가운데(0°)가 기준이라 채움 없이 손잡이만 */

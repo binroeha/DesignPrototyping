@@ -986,6 +986,9 @@ public class CubeWorld : MonoBehaviour
             RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, flashColor, flash * 0.8f);
         }
 
+        // 태양이 50% 이상이면 하늘을 웹 페이지 배경의 하늘색 그라데이션과 똑같이 맞춘다.
+        UpdateDaySky(SunFallen ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DaySkyFrom, FullDayAt, SunLevel)) * (1f - flash));
+
         // 별은 밤에만. 태양이 15% 밝아지면 모두 사라진다.
         float night = 1f - Mathf.Clamp01(level / 0.3f);
         for (int i = 0; i < stars.Count; i++)
@@ -993,6 +996,68 @@ public class CubeWorld : MonoBehaviour
             float twinkle = 0.75f + 0.25f * Mathf.Sin(Time.time * 2.3f + i * 1.7f);
             stars[i].localScale = Vector3.one * (starSizes[i] * night * twinkle);
         }
+    }
+
+    // ---------------------------------------------------------------------
+    // 낮 하늘 = 웹 페이지 배경 (위·아래 색은 웹이 게임 화면 위치에 맞춰 보내 준다)
+    // ---------------------------------------------------------------------
+    const float DaySkyFrom = 0.4f;   // 40%부터 섞이기 시작해 50%에서 완전히 같아진다
+    Color daySkyTop = Hex("#c0e4f6");
+    Color daySkyBottom = Hex("#e7e4ec");
+    MeshFilter daySkyFilter;
+    MeshRenderer daySkyRenderer;
+    readonly Color[] daySkyColors = new Color[4];
+
+    /// <summary>웹에서 "#rrggbb,#rrggbb" (게임 화면 위쪽, 아래쪽 배경색)</summary>
+    [Preserve] public void SetDaySky(string colors)
+    {
+        var parts = colors.Split(',');
+        if (parts.Length != 2) return;
+        if (ColorUtility.TryParseHtmlString(parts[0].Trim(), out var top)) daySkyTop = top;
+        if (ColorUtility.TryParseHtmlString(parts[1].Trim(), out var bottom)) daySkyBottom = bottom;
+    }
+
+    void UpdateDaySky(float amount)
+    {
+        if (mainCamera == null) return;
+        if (daySkyRenderer == null)
+        {
+            if (amount <= 0f) return;
+            var shader = Shader.Find("UI/Default") ?? Shader.Find("Sprites/Default");
+            if (shader == null) return;
+            var go = new GameObject("DaySky");
+            go.transform.SetParent(mainCamera.transform, false);
+            var mesh = new Mesh { name = "DaySky" };
+            mesh.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f), new Vector3(0.5f, 0.5f, 0f) };
+            mesh.triangles = new[] { 0, 2, 1, 2, 3, 1 };
+            mesh.colors = daySkyColors;
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000f);
+            daySkyFilter = go.AddComponent<MeshFilter>();
+            daySkyFilter.sharedMesh = mesh;
+            daySkyRenderer = go.AddComponent<MeshRenderer>();
+            daySkyRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            daySkyRenderer.receiveShadows = false;
+            // 무엇보다 먼저 그리고 깊이를 남기지 않는다: 하늘처럼 모든 것 뒤에 깔린다.
+            daySkyRenderer.sharedMaterial = new Material(shader) { renderQueue = 1000 };
+        }
+        bool show = amount > 0.001f;
+        daySkyRenderer.enabled = show;
+        if (!show) return;
+
+        // 카메라 앞을 꽉 채우는 크기로 둔다 (시점이 바뀌어도).
+        float d = mainCamera.nearClipPlane * 4f + 1f;
+        float h = 2f * d * Mathf.Tan(mainCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.1f;
+        var t = daySkyRenderer.transform;
+        t.localPosition = new Vector3(0f, 0f, d);
+        t.localRotation = Quaternion.identity;
+        t.localScale = new Vector3(h * mainCamera.aspect, h, 1f);
+
+        Color top = daySkyTop, bottom = daySkyBottom;
+        top.a = bottom.a = amount;
+        daySkyColors[0] = daySkyColors[1] = bottom;
+        daySkyColors[2] = daySkyColors[3] = top;
+        daySkyFilter.sharedMesh.colors = daySkyColors;
+        if (amount >= 0.999f) mainCamera.backgroundColor = Color.Lerp(top, bottom, 0.5f);
     }
 
     /// <summary>SunStops 위치마다 정한 색 사이를 부드럽게 잇는다.</summary>

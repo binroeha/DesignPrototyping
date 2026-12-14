@@ -14,6 +14,14 @@ const SENSOR_DEADZONE = 3
 /** 유니티 CubeWorld.SensorScale 과 같은 값 */
 const UNITY_TILT_SCALE = 1.2
 
+/** 페이지 배경 --gradient-sky-haze (위 #bfe4f6 → 아래 #e8e4ec) 에서 t(0~1) 위치의 색 */
+const SKY_TOP = [0xbf, 0xe4, 0xf6]
+const SKY_BOTTOM = [0xe8, 0xe4, 0xec]
+function skyColorAt(t: number) {
+  const k = Math.min(1, Math.max(0, t))
+  return `#${SKY_TOP.map((c, i) => Math.round(c + (SKY_BOTTOM[i] - c) * k).toString(16).padStart(2, '0')).join('')}`
+}
+
 export function CubeWorldSection({
   active,
   status,
@@ -111,6 +119,24 @@ export function CubeWorldSection({
     else if (manualTilt !== null) send('SetTilt', manualTilt)
     else send('ClearTilt')
   }, [ready, forcedTilt, sensorLive, sensorValue, manualTilt, send])
+
+  // 게임 속 낮 하늘을 페이지 배경과 똑같이: 게임 화면 위·아래 높이의 배경 그라데이션 색을 보낸다.
+  useEffect(() => {
+    if (!ready || !active) return
+    const sendSky = () => {
+      const section = sectionRef.current
+      const stage = canvasRef.current
+      if (!section || !stage) return
+      const box = section.getBoundingClientRect()
+      const rect = stage.getBoundingClientRect()
+      if (box.height <= 0) return
+      const at = (y: number) => skyColorAt((y - box.top) / box.height)
+      send('SetDaySky', `${at(rect.top)},${at(rect.bottom)}`)
+    }
+    sendSky()
+    window.addEventListener('resize', sendSky)
+    return () => window.removeEventListener('resize', sendSky)
+  }, [ready, active, send])
 
   // Shift+1~9: 2초 동안 10°~90°로 기울인다. (화면에는 알리지 않는 숨은 명령)
   useEffect(() => {
@@ -255,7 +281,7 @@ export function CubeWorldSection({
             </h2>
           </header>
 
-          <section className="card cube-world-card" aria-label="태양과 기울기">
+          <section className="card cube-world-card" aria-label="태양과 시대">
             <div className="cube-world-meter">
               <div className="cube-world-meter-head">
                 <span className="t-label">인조 태양</span>
@@ -305,9 +331,7 @@ export function CubeWorldSection({
                 </div>
               </>
             )}
-          </section>
-
-          <section className="card cube-world-card" aria-label="인류의 진화">
+            <div className="card-divider" />
             <div className="cube-world-meter">
               <div className="cube-world-meter-head">
                 <span className="t-label">인류의 진화</span>
@@ -364,9 +388,6 @@ export function CubeWorldSection({
             </div>
           </section>
 
-          <button className="t-label connection-button cube-world-reset" type="button" onClick={() => send('ResetWorld')} disabled={!ready}>
-            세계 초기화
-          </button>
           <p className="t-caption cube-world-copy">© 2026 {PRODUCT.name} · Design Prototyping</p>
         </aside>
       </div>
