@@ -9,6 +9,9 @@
 .pi-section { padding: 96px 0; }
 .pi-head { margin-bottom: var(--space-12); }
 .pi-head .t-eyebrow { margin-bottom: var(--space-2); }
+/* 건물 배너 위 제목은 지붕과 가깝게 */
+.pi-head.is-near-roof { margin-bottom: var(--space-6); }
+.pi-head.is-near-tower { margin-bottom: 0; }
 
 .pi-tag {
   display: inline-block;
@@ -561,3 +564,4 @@
 }
 
 .pi-software { overflow-x: clip; }
+@media (min-width: 961px) { .pi-head.is-near-tower { margin-bottom: -56px; } }

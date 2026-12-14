@@ -49,7 +49,7 @@ export function SoftwarePage() {
 
       <section className="pi-section" aria-labelledby="pi-features">
         <div className="pi-wrap">
-          <header className="pi-head">
+          <header className="pi-head is-near-roof">
             <p className="t-eyebrow">- SOFTWARE -</p>
             <h3 id="pi-features" className="t-title">키워드 파생 기능</h3>
           </header>
@@ -59,7 +59,7 @@ export function SoftwarePage() {
 
       <section className="pi-section pi-last" aria-labelledby="pi-appendix">
         <div className="pi-wrap">
-          <header className="pi-head">
+          <header className="pi-head is-near-tower">
             <p className="t-eyebrow">- SOFTWARE -</p>
             <h3 id="pi-appendix" className="t-title">어펜딕스</h3>
           </header>
