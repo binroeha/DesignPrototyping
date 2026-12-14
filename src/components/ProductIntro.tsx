@@ -172,19 +172,13 @@ export function ProductIntro() {
           <article className="pi-card pi-qr">
             <img src={asset('qr.svg')} alt={`모바일 접속 QR 코드: ${SITE_URL}`} />
             <div>
-              <span className="pi-tag">MOBILE</span>
               <h4>휴대폰으로 보기</h4>
-              <p>QR을 찍으면 휴대폰에서 바로 열린다. 화면 크기에 맞춰 배치가 바뀌는 반응형 페이지다.</p>
               <p className="pi-url">{SITE_URL.replace('https://', '')}</p>
             </div>
           </article>
           <article className="pi-card pi-doc">
-            <span className="pi-tag">DOCUMENT</span>
             <h4>디자인 시스템 문서</h4>
-            <p>
-              블루 아카이브 공식 웹사이트(bluearchive.nexon.com)를 분석해 정리한 색, 타이포그래피, 간격, 컴포넌트 규칙을 담은 문서다.
-              이 사이트의 모든 화면이 이 문서를 따른다.
-            </p>
+            <p>이 사이트는 블루 아카이브 공식 웹사이트(bluearchive.nexon.com)를 분석해 정리한 디자인시스템 문서를 따른다.</p>
             <a className="pi-download" href={pdf} download="디자인프로토타입핑 디자인시스템.pdf">
               <span aria-hidden="true">↓</span> 디자인 시스템 PDF 내려받기
             </a>

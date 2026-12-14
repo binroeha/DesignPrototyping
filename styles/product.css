@@ -438,7 +438,10 @@
 /* 5. QR · 문서 ------------------------------------------------------- */
 .pi-last { padding-top: 0; padding-bottom: 72px; }
 .pi-last-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); }
-.pi-qr { display: flex; align-items: center; gap: var(--space-6); }
+.pi-qr { display: flex; align-items: center; gap: var(--space-8); }
+.pi-qr h4, .pi-doc h4 { margin: 0; }
+.pi-doc { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.pi-doc p { margin: var(--space-3) 0 0; }
 .pi-qr img { flex: none; width: 132px; height: 132px; padding: 8px; border-radius: var(--radius-lg); background: #fff; box-shadow: inset 0 0 0 1px var(--color-border-default); }
 .pi-card .pi-url { margin-top: var(--space-2); color: var(--color-text-accent); font-size: 13px; font-weight: 600; word-break: break-all; }
 .pi-download {
