@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import '../../styles/product.css'
 import { FeatureHouses, LandmarkBuildings } from './FeatureHouses'
 import { FloatingPawns } from './FloatingPawns'
@@ -9,7 +10,14 @@ import { FloatingPawns } from './FloatingPawns'
 
 const asset = (name: string) => `${import.meta.env.BASE_URL}product/${name}`
 const SITE_URL = 'https://binroeha.github.io/DesignPrototyping/'
-const FLOW = ['램프', '아두이노', '블루투스', 'CoolTerm', 'Supabase', '웹']
+const FLOW: { name: string; link?: string }[] = [
+  { name: '램프' },
+  { name: '아두이노' },
+  { name: '블루투스' },
+  { name: 'CoolTerm', link: 'https://freeware.the-meiers.org/' },
+  { name: 'Supabase' },
+  { name: '웹' },
+]
 
 export function SoftwarePage() {
   const pdf = `${import.meta.env.BASE_URL}design-system.pdf`
@@ -23,14 +31,35 @@ export function SoftwarePage() {
           </header>
 
           <ol className="pi-flow" aria-label="연결 흐름: 램프, 아두이노, 블루투스, CoolTerm, Supabase, 웹">
-            {FLOW.map((name, i) => (
-              <li key={name}>
+            {FLOW.map(({ name, link }, i) => (
+              <li key={name} style={{ '--bob-delay': `${-i * 0.7}s` } as CSSProperties}>
                 {i > 0 && (
                   <svg className="pi-flow-arrow" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M9 6l6 6-6 6" />
                   </svg>
                 )}
-                <strong>{name}</strong>
+                <span className={`pi-cloud${link ? ' has-link' : ''}`}>
+                  <span className="pi-cloud-body">
+                    <strong>{name}</strong>
+                    {link && (
+                      <span className="pi-cloud-more">
+                        <a href={link} target="_blank" rel="noreferrer">
+                          {(() => {
+                            const host = link.replace('https://', '').replace(/\/$/, '')
+                            const dot = host.indexOf('.') + 1
+                            return (
+                              <>
+                                {host.slice(0, dot)}
+                                <wbr />
+                                <span className="pi-nowrap">{host.slice(dot)}</span>
+                              </>
+                            )
+                          })()}
+                        </a>
+                      </span>
+                    )}
+                  </span>
+                </span>
               </li>
             ))}
           </ol>

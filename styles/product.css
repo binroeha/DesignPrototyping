@@ -307,23 +307,67 @@
 .pi-night-detail figcaption { font-size: 14px; color: rgba(255, 255, 255, 0.82); }
 
 /* 4. 소프트웨어 ------------------------------------------------------ */
-.pi-flow { display: flex; align-items: center; margin: 0 0 var(--space-12); padding: 0; list-style: none; }
-.pi-flow li { display: flex; flex: 1 1 0; align-items: center; min-width: 0; }
+.pi-flow { display: flex; align-items: flex-start; margin: 0 0 var(--space-12); padding: 28px 0 0; list-style: none; }
+.pi-flow li { display: flex; flex: 1 1 0; align-items: flex-start; min-width: 0; }
 .pi-flow li:first-child { flex: 0.86 1 0; }
-.pi-flow strong {
+/* 연결 흐름의 단계는 체스말 인간들처럼 둥실 떠 있는 구름 */
+.pi-cloud {
+  position: relative;
   flex: 1;
-  padding: 18px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-bg-surface);
-  box-shadow: var(--shadow-card);
+  min-width: 0;
+  filter: drop-shadow(0 8px 16px rgba(9, 45, 99, 0.1));
+  animation: pi-cloud-bob 4.2s ease-in-out var(--bob-delay, 0s) infinite;
+}
+@keyframes pi-cloud-bob { 50% { transform: translateY(-7px); } }
+/* 몽글몽글한 윗면: 큰 구름 혹 두 개 */
+.pi-cloud::before,
+.pi-cloud::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.pi-cloud::before { left: 16%; top: -24px; width: 52px; height: 52px; }
+.pi-cloud::after { right: 20%; top: -14px; width: 38px; height: 38px; }
+.pi-cloud-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto 0fr;
+  border-radius: 30px;
+  background: #fff;
+  text-align: center;
+  transition: grid-template-rows 400ms var(--easing-standard);
+}
+.pi-cloud strong {
+  display: block;
+  padding: 17px 8px 15px;
   font-family: var(--font-display);
   font-size: 17px;
   font-weight: 700;
-  text-align: center;
   white-space: nowrap;
 }
-/* 화살표는 두 알약 사이 빈칸의 정확히 가운데 */
-.pi-flow-arrow { flex: none; width: 28px; height: 28px; margin: 0 6px; fill: none; stroke: var(--color-bg-accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pi-cloud-more { min-height: 0; overflow: hidden; }
+.pi-nowrap { white-space: nowrap; }
+.pi-cloud-more a {
+  display: block;
+  margin: 0 12px 16px;
+  color: var(--color-text-accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: keep-all;
+}
+/* CoolTerm: 커서를 올리면 구름이 아래로 부풀며 내려받기 주소가 드러난다 */
+.pi-cloud.has-link { cursor: pointer; }
+.pi-cloud.has-link:hover .pi-cloud-body,
+.pi-cloud.has-link:focus-within .pi-cloud-body { grid-template-rows: auto 1fr; }
+/* 화살표는 두 구름 몸통 사이 빈칸의 가운데 */
+.pi-flow-arrow { flex: none; width: 28px; height: 28px; margin: 15px 6px 0; fill: none; stroke: var(--color-bg-accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .pi-cloud { animation: none; } }
 
 .pi-card {
   padding: var(--space-8);
@@ -534,7 +578,7 @@
   .reg-body { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); min-height: 0; padding: 44px 32px 32px; }
   .reg-visual { display: none; }
   .reg-watermark { font-size: 200px; left: 60%; }
-  .pi-flow { flex-wrap: wrap; row-gap: 14px; }
+  .pi-flow { flex-wrap: wrap; row-gap: 40px; }
   .pi-flow li, .pi-flow li:first-child { flex: 1 1 30%; }
 }
 @media (max-width: 640px) {
@@ -549,9 +593,9 @@
   .reg-photo, .reg-info, .reg-thumbs { grid-column: 1; grid-row: auto; }
   .reg-thumbs button { width: 64px; height: 64px; }
   .pi-flow { flex-direction: column; align-items: stretch; row-gap: 4px; }
-  .pi-flow li, .pi-flow li:first-child { flex-direction: column; flex: none; }
-  .pi-flow strong { width: 100%; }
-  .pi-flow-arrow { margin: 0 0 4px; transform: rotate(90deg); }
+  .pi-flow li, .pi-flow li:first-child { flex-direction: column; align-items: center; flex: none; }
+  .pi-cloud { width: 100%; }
+  .pi-flow-arrow { margin: 6px 0 22px; transform: rotate(90deg); }
     .pi-card { padding: var(--space-6); }
   .fp-list { flex-direction: column; align-items: stretch; gap: 36px; }
   .fp-list + .fp-list { margin-top: 48px; }
