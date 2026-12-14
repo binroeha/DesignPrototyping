@@ -20,7 +20,6 @@ public class Person : MonoBehaviour
     float recoverStarted;
     float bobPhase;
     float calmNeeded;
-    float airTime;
 
     public bool IsFallen => state != State.Walking;
 
@@ -28,7 +27,7 @@ public class Person : MonoBehaviour
     {
         body = GetComponent<Rigidbody>();
         baseSpeed = Random.Range(0.45f, 0.8f);
-        calmNeeded = Random.Range(0.1f, 0.35f);
+        calmNeeded = Random.Range(0.6f, 1.6f);
         bobPhase = Random.value * 10f;
     }
 
@@ -42,51 +41,28 @@ public class Person : MonoBehaviour
         Vector3 up = world.WorldUp;
         float uprightAngle = Vector3.Angle(transform.up, up);
         bool grounded = Physics.Raycast(body.worldCenterOfMass, -up, 0.45f, ~0, QueryTriggerInteraction.Ignore);
-        // 바닥이 움직이며 실어 나르는 속도는 빼고, 바닥에 대해 얼마나 빨리 움직이는지만 본다.
-        Vector3 relVel = body.linearVelocity - world.GroundVelocityAt(body.position);
-        float relSpeed = relVel.magnitude;
-        // 서 있을 수 있는 세상인가: 흔들리는 건 버티고, 26° 넘게 기울거나 무중력·지진일 때만 넘어진다. (세게 흔들면 몸이 날아가 알아서 넘어진다)
-        bool worldCalm = !world.ZeroG && !world.Quaking && world.TiltAngle < 26f;
-
-        Vector3 groundVel = world.GroundVelocityAt(body.position);
+        bool worldCalm = !world.ZeroG && !world.Quaking && world.TiltAngle < 20f && world.AngularSpeed < 120f;
 
         switch (state)
         {
             case State.Walking:
-                // 바닥이 출렁여 잠깐 뜨는 건 버티고, 한참 떠 있어야 넘어진 것으로 본다.
-                airTime = grounded ? 0f : airTime + dt;
-                if (!worldCalm || airTime > 0.7f || uprightAngle > 65f || relSpeed > 10f)
+                if (!worldCalm || !grounded || uprightAngle > 35f || body.linearVelocity.magnitude > 5f)
                 {
                     state = State.Tumbling;
                     calmTime = 0f;
                     break;
                 }
-                Walk(world, up, dt, groundVel);
-                if (grounded)
-                {
-                    // 서 있는 동안은 바닥을 꽉 디디고 함께 움직인다: 웬만큼 흔들어도 튕겨 나가지 않는다.
-                    Vector3 v = body.linearVelocity;
-                    float lift = Vector3.Dot(v - groundVel, up);
-                    if (lift > 0f) body.linearVelocity = v - up * lift;
-                    body.AddForce(-up * 18f, ForceMode.Acceleration);
-                }
+                Walk(world, up, dt);
                 break;
 
             case State.Tumbling:
-                // 바닥에 닿기만 하면 구르는 중에도 버둥거리며 곧바로 일어나려 한다.
-                if (worldCalm && grounded)
-                {
-                    body.angularVelocity *= Mathf.Max(0f, 1f - 8f * dt);
-                    body.AddForce(-Vector3.ProjectOnPlane(relVel, up) * 4f, ForceMode.Acceleration);
-                    calmTime += dt;
-                }
-                else calmTime = 0f;
+                bool still = body.linearVelocity.magnitude < 0.5f && body.angularVelocity.magnitude < 2f;
+                calmTime = worldCalm && grounded && still ? calmTime + dt : 0f;
                 if (calmTime > calmNeeded)
                 {
                     state = State.Recovering;
                     recoverStarted = Time.time;
-                    body.angularVelocity *= 0.2f;
-                    body.AddForce(up * 1.2f, ForceMode.VelocityChange); // 폴짝 뛰며 일어난다.
+                    body.AddForce(up * 2.4f, ForceMode.VelocityChange); // 폴짝 뛰며 일어난다.
                 }
                 break;
 
@@ -97,25 +73,19 @@ public class Person : MonoBehaviour
                     calmTime = 0f;
                     break;
                 }
-                // 스스로 몸을 돌려 똑바로 선다. 거꾸로 뒤집혀 있어도 옆으로 돌아 일어난다.
-                Quaternion upright = uprightAngle > 170f
-                    ? Quaternion.AngleAxis(90f, transform.right) * body.rotation
-                    : Quaternion.FromToRotation(transform.up, up) * body.rotation;
-                body.MoveRotation(Quaternion.Slerp(body.rotation, upright, Mathf.Min(1f, dt * 12f)));
-                body.angularVelocity *= 0.5f;
-                if (uprightAngle < 15f)
+                Vector3 axis = Vector3.Cross(transform.up, up);
+                body.AddTorque(axis * 40f - body.angularVelocity * 4f, ForceMode.Acceleration);
+                if (uprightAngle < 8f && grounded)
                 {
                     state = State.Walking;
-                    airTime = 0f;
                     body.angularVelocity = Vector3.zero;
-                    idleUntil = Time.time + Random.Range(0.1f, 0.4f);
+                    idleUntil = Time.time + Random.Range(0.3f, 1.2f);
                     PickTarget();
                 }
-                else if (Time.time - recoverStarted > 1.0f)
+                else if (Time.time - recoverStarted > 2.5f)
                 {
-                    // 실패하면 쉬지 않고 바로 다시 시도한다.
                     state = State.Tumbling;
-                    calmTime = calmNeeded;
+                    calmTime = 0f;
                 }
                 break;
         }
@@ -138,7 +108,7 @@ public class Person : MonoBehaviour
         }
     }
 
-    void Walk(CubeWorld world, Vector3 up, float dt, Vector3 groundVel)
+    void Walk(CubeWorld world, Vector3 up, float dt)
     {
         // 치울 잔해나 바벨탑 문이 있으면 그리로 간다.
         var civ = world.Civ;
@@ -171,8 +141,7 @@ public class Person : MonoBehaviour
             }
         }
 
-        // 바닥 위에서의 속도로 걷는다 (바닥이 움직이면 그만큼 함께 실려 간다).
-        Vector3 planar = Vector3.ProjectOnPlane(body.linearVelocity - groundVel, up);
+        Vector3 planar = Vector3.ProjectOnPlane(body.linearVelocity, up);
         body.AddForce((desired - planar) * 6f, ForceMode.Acceleration);
 
         // 똑바로 선 채로 가는 방향을 바라본다.
