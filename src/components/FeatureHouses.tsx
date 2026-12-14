@@ -116,32 +116,35 @@ function CyberRoof() {
 }
 
 function BabelRoof() {
-  // 위로 갈수록 좁아지는 돌 층. 맨 위는 아직 짓고 있는 중이다.
+  // 위로 갈수록 좁아지는 돌 층. 층마다 처마를 두르고, 창문은 가운데 줄에 맞춰 세로로 정렬한다.
+  // 맨 위는 아직 짓고 있는 들쭉날쭉한 단이다.
   const tiers = [
-    { w: 300, y: 168 },
-    { w: 252, y: 132 },
-    { w: 206, y: 96 },
-    { w: 160, y: 60 },
-    { w: 116, y: 26 },
+    { w: 300, y: 166 },
+    { w: 254, y: 128 },
+    { w: 208, y: 90 },
+    { w: 162, y: 52 },
+    { w: 116, y: 14 },
   ]
+  const H = 38
   return (
-    <svg className="house-roof" viewBox="0 -6 300 210" aria-hidden="true">
-      <path d="M100 26 108 4h14l6 10h12l4-12h14l8 14h12l6-10h8l6 22z" fill="#e6cfa1" />
+    <svg className="house-roof" viewBox="0 -10 300 214" aria-hidden="true">
+      {/* 짓다 만 맨 꼭대기 */}
+      <path d="M104 14V2h16v6h14V-4h16v10h14V0h16v14z" fill="#e6cfa1" />
       {tiers.map(({ w, y }, i) => {
         const x = 150 - w / 2
-        const windows = Math.max(2, Math.round(w / 52))
+        let n = Math.floor((w - 20) / 46)
+        if (n % 2 === 0) n -= 1
         return (
           <g key={y}>
-            <rect x={x} y={y} width={w} height={36} fill={i % 2 ? '#e6cfa1' : '#efdcb6'} />
-            <rect x={x - 6} y={y} width={w + 12} height={6} rx={3} fill="#c8a878" />
-            {Array.from({ length: windows }, (_, k) => (
-              <rect key={k} x={x + ((k + 0.5) * w) / windows - 6} y={y + 14} width={12} height={18} rx={6} fill="#a88d6a" />
+            <rect x={x} y={y} width={w} height={H} fill={i % 2 ? '#e6cfa1' : '#efdcb6'} />
+            {Array.from({ length: n }, (_, k) => (
+              <rect key={k} x={150 + (k - (n - 1) / 2) * 46 - 6} y={y + 15} width={12} height={18} rx={6} fill="#a88d6a" />
             ))}
+            {/* 층 위의 처마 */}
+            <rect x={x - 7} y={y - 3} width={w + 14} height={7} rx={3.5} fill="#c8a878" />
           </g>
         )
       })}
-      {/* 탑을 감고 오르는 비탈길 */}
-      <path d="M8 204 292 168M40 168 262 132M64 132 240 96M88 96 216 60M106 60 196 26" stroke="#d9bd8c" strokeWidth="5" strokeLinecap="round" opacity="0.7" />
     </svg>
   )
 }

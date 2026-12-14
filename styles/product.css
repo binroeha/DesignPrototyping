@@ -489,9 +489,9 @@
 .house-babel .house-wall {
   padding-top: 30px;
   background:
-    repeating-linear-gradient(180deg, transparent 0 58px, #c8a878 58px 64px),
-    repeating-linear-gradient(-14deg, transparent 0 70px, rgba(217, 189, 140, 0.55) 70px 76px),
-    #f1e2c2;
+    linear-gradient(#c8a878, #c8a878) top / 100% 7px no-repeat,
+    repeating-linear-gradient(180deg, transparent 0 58px, rgba(200, 168, 120, 0.55) 58px 62px),
+    #efdcb6;
 }
 .house-babel .house-tape { background: rgba(200, 168, 120, 0.45); }
 .house-babel .house-icon { color: #c8a878; }
