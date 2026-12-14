@@ -87,7 +87,7 @@ const SPEAKERS: Speaker[] = [
     tier: "color",
     intro: (
       <>
-        후아, 나는 <em>Sun #FFC94D</em>.
+        나는 <em>Sun #FFC94D</em>.
       </>
     ),
     say: <>태양이랑 진화 막대를 따뜻하게 밝혀 주지.</>,
