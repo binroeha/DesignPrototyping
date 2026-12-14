@@ -10,15 +10,6 @@ import { KEYWORDS, KeywordRegistry } from './KeywordRegistry'
 const asset = (name: string) => `${import.meta.env.BASE_URL}product/${name}`
 const SITE_URL = 'https://binroeha.github.io/DesignPrototyping/'
 
-const SPECS = [
-  ['프레임', '알루미늄 프로파일 · 3D 프린팅 경첩'],
-  ['확산', '반투명 아크릴 큐브'],
-  ['광원', 'LED 스트립'],
-  ['제어', '아두이노 우노'],
-  ['센서', '자이로 센서'],
-  ['통신 · 전원', '블루투스 모듈 · 9V 배터리'],
-]
-
 const FEATURES = [
   {
     no: '01',
@@ -105,23 +96,17 @@ export function ProductIntro() {
             <img className="pi-night-b" src={asset('lamp-tilt.webp')} alt="" loading="lazy" />
           </div>
           <div className="pi-night-copy">
-            <p className="t-eyebrow">- LIGHT ON -</p>
-            <h3 id="pi-night-title" className="t-title">불을 켜면, 상자 속에 해가 뜬다</h3>
+            <p className="t-eyebrow">- LIGHT -</p>
+            <h3 id="pi-night-title" className="t-title">상자 속에 뜨는 해</h3>
             <p className="t-body">
-              어두운 방에서 상자를 흔들면 LED 빛이 아크릴을 따라 번지며 프레임 전체를 물들인다. 기울어진 상자는
-              그대로 화면 속 세계의 기울기가 된다.
+              알루미늄 프로파일로 짠 프레임에 3D 프린팅 경첩을 달아 상자를 매달았다. 상자는 반투명 아크릴 큐브로
+              감싸 천장에 두른 LED 스트립의 빛을 고르게 퍼뜨리고, 아두이노 우노가 자이로 센서로 읽은 기울기에 맞춰
+              밝기를 조절한다. 기울기 값은 블루투스 모듈을 통해 웹으로 실시간 전송되고, 9V 배터리로 전원을 공급해 선
+              없이 움직인다.
             </p>
-            <dl className="pi-specs">
-              {SPECS.map(([k, v]) => (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
             <figure className="pi-night-detail">
-              <img src={asset('battery.webp')} alt="프레임 위의 9V 배터리와 스위치" loading="lazy" />
-              <figcaption>프레임 위 9V 배터리 · 스위치 — 선 없이 어디서든</figcaption>
+              <img src={asset('battery.webp')} alt="프레임 위에 배치한 배터리 단자" loading="lazy" />
+              <figcaption>프레임 위에 배터리 단자를 배치했다</figcaption>
             </figure>
           </div>
         </div>

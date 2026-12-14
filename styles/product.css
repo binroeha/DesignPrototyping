@@ -315,11 +315,7 @@
 .pi-night-a { left: 0; top: 0; width: 56%; }
 .pi-night-b { right: 0; bottom: 0; width: 52%; }
 .pi-night-copy .t-eyebrow { color: var(--color-bg-brand); margin-bottom: var(--space-2); }
-.pi-night-copy .t-body { margin: var(--space-4) 0 var(--space-6); color: rgba(255, 255, 255, 0.82); }
-.pi-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
-.pi-specs div { padding: 12px 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: var(--radius-lg); background: rgba(255, 255, 255, 0.06); }
-.pi-specs dt { color: var(--color-bg-brand); font-size: 12px; font-weight: 600; }
-.pi-specs dd { margin: 4px 0 0; font-size: 14px; }
+.pi-night-copy .t-body { margin: var(--space-4) 0 0; color: rgba(255, 255, 255, 0.82); line-height: 1.75; word-break: keep-all; }
 .pi-night-detail { display: flex; align-items: center; gap: var(--space-4); margin: var(--space-6) 0 0; }
 .pi-night-detail img { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255, 255, 255, 0.8); }
 .pi-night-detail figcaption { font-size: 14px; color: rgba(255, 255, 255, 0.82); }
@@ -475,8 +471,7 @@
   .reg-thumbs button { width: 64px; height: 64px; }
   .pi-flow { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .pi-flow li::before { display: none; }
-  .pi-specs { grid-template-columns: minmax(0, 1fr); }
-  .pi-card { padding: var(--space-6); }
+    .pi-card { padding: var(--space-6); }
   .pi-swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pi-qr { flex-direction: column; align-items: flex-start; }
 }
