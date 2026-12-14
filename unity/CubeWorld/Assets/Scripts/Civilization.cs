@@ -49,7 +49,7 @@ public class Civilization : MonoBehaviour
     void Awake() => world = GetComponent<CubeWorld>();
 
     IReadOnlyList<Uprootable> Items => Current == Era.Trees ? world.Trees : buildings;
-    bool BuildingEra => Current >= Era.Wood && Current <= Era.Cyber;
+    public bool BuildingEra => Current >= Era.Wood && Current <= Era.Cyber;
 
     /// <summary>인간이 치워야 할 쓰러진 것들: 이 시대의 건물 + (건물 시대에) 나중에 심었다가 뽑힌 나무</summary>
     IEnumerable<Uprootable> Debris()

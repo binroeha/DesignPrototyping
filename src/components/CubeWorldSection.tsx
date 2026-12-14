@@ -223,6 +223,8 @@ export function CubeWorldSection({
   const sensorTilt = sensorLive ? Math.round(sensorValue ?? 0) : 0
   const sensorTiltPos = ((Math.max(-TILT_RANGE, Math.min(TILT_RANGE, sensorTilt)) + TILT_RANGE) / (TILT_RANGE * 2)) * 100
   const people = world?.people ?? 0
+  // 처음엔 황무지: 태양이 한 번 켜지기 전까지는 인간·나무를 직접 놓을 수 없다.
+  const bloomed = world?.bloomed ?? true
 
   return (
     <section
@@ -351,14 +353,14 @@ export function CubeWorldSection({
                 <span className="cube-world-number" aria-hidden="true">
                   {people}
                 </span>
-                <button type="button" onClick={() => send('AddPerson')} disabled={!ready || people >= 60} aria-label="인간 한 명 추가하기">
+                <button type="button" onClick={() => send('AddPerson')} disabled={!ready || !bloomed || people >= 60} aria-label="인간 한 명 추가하기">
                   +
                 </button>
               </div>
             </div>
             <div className="card-divider" />
             <div className="cube-world-actions">
-              <button className="t-label cube-world-action" type="button" onClick={() => send('PlantTree')} disabled={!ready}>
+              <button className="t-label cube-world-action" type="button" onClick={() => send('PlantTree')} disabled={!ready || !bloomed}>
                 나무 심기
               </button>
               <button className="t-label cube-world-action" type="button" onClick={() => send('DropRock')} disabled={!ready}>

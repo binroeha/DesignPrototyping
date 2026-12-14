@@ -25,6 +25,8 @@ export type WorldState = {
   /** 지금 시대 건물을 무너뜨리는 데 필요한 최소 기울기(도) */
   minTilt: number
   sunFallen: boolean
+  /** 태양이 한 번이라도 켜져서 황무지에 생명이 깨어났는지 */
+  bloomed?: boolean
   escaping: boolean
   /** 무너졌지만 아직 인간이 치우지 않은 잔해 수 */
   debris: number

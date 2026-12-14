@@ -343,6 +343,7 @@ public class CubeWorld : MonoBehaviour
         float targetLevel = SunFallen ? 0f : sunHeld;
         SunLevel = Mathf.Lerp(SunLevel, targetLevel, 1f - Mathf.Exp(-dt * 5f));
         ApplySun();
+        if (!Bloomed && !SunFallen && SunLevel > BloomAtSun) Bloom();
 
         if (!Exploded) ContainEscapees();
 
@@ -466,7 +467,7 @@ public class CubeWorld : MonoBehaviour
 
     [Preserve] public void AddPerson()
     {
-        if (people.Count >= MaxPeople) return;
+        if (!Bloomed || people.Count >= MaxPeople) return;
         // 하늘(태양 근처)에서 떨어뜨린다.
         Vector3 local = RandomGroundPoint(0.3f);
         local.y = Half - 1.6f;
@@ -484,7 +485,7 @@ public class CubeWorld : MonoBehaviour
 
     [Preserve] public void PlantTree()
     {
-        if (trees.Count >= MaxTrees) return;
+        if (!Bloomed || trees.Count >= MaxTrees) return;
         SpawnTree(RandomGroundPoint(0.6f));
     }
 
@@ -793,17 +794,109 @@ public class CubeWorld : MonoBehaviour
     /// <summary>다음 시대: 세상을 한 단계 키운다 (부드럽게).</summary>
     public void GrowTo(float scale) => targetScale = scale;
 
+    /// <summary>처음에는 돌만 굴러다니는 황량한 황무지. 나무·풀·인간은 태양이 처음 켜질 때 생겨난다(Bloom).</summary>
     void Populate()
     {
         var occupied = new List<Vector4>();
-        for (int i = 0; i < InitialTrees; i++) SpawnTree(RandomGroundPoint(0.7f, occupied));
         for (int i = 0; i < 5; i++) SpawnRock(RandomGroundPoint(0.5f, occupied) + Vector3.up * 0.3f, Random.Range(0.4f, 0.75f));
-        for (int i = 0; i < 10; i++)
+        SetBarren();
+    }
+
+    // ---------------------------------------------------------------------
+    //  황무지 → 태양이 처음 켜지면 생명이 깨어난다
+    // ---------------------------------------------------------------------
+    static readonly Color BarrenColor = Hex("#cbb894");
+    static readonly Color GrassColor = Hex("#a8d98a");
+    const float BloomAtSun = 0.06f;
+    public bool Bloomed { get; private set; }
+    Coroutine bloomRoutine;
+    readonly List<Coroutine> sprouts = new();
+    Vector3[] decoScale;
+
+    void SetBarren()
+    {
+        Bloomed = false;
+        if (bloomRoutine != null) StopCoroutine(bloomRoutine);
+        bloomRoutine = null;
+        foreach (var c in sprouts) if (c != null) StopCoroutine(c);
+        sprouts.Clear();
+        if (decoScale == null)
         {
-            Vector3 p = RandomGroundPoint(0.3f, occupied);
-            p.y = GroundTop + 0.4f;
-            SpawnPerson(p);
+            decoScale = new Vector3[decorations.Count];
+            for (int i = 0; i < decorations.Count; i++) decoScale[i] = decorations[i].t.localScale;
         }
+        for (int i = 0; i < decorations.Count; i++) decorations[i].t.localScale = decoScale[i];
+        grass.GetComponent<MeshRenderer>().sharedMaterial = Mat(BarrenColor);
+        foreach (var (t, _, _, _) in decorations) t.gameObject.SetActive(false);
+    }
+
+    void Bloom()
+    {
+        if (Bloomed) return;
+        Bloomed = true;
+        bloomRoutine = StartCoroutine(BloomRoutine());
+    }
+
+    System.Collections.IEnumerator BloomRoutine()
+    {
+        // 땅이 누런 황무지에서 초록 잔디로 물든다.
+        var ground = grass.GetComponent<MeshRenderer>();
+        var tint = new Material(Mat(BarrenColor));
+        ground.sharedMaterial = tint;
+
+        // 돌이 있는 자리는 피해서 나무를 심는다.
+        var occupied = new List<Vector4>();
+        foreach (var rock in rocks)
+            if (rock)
+            {
+                Vector3 local = WorldRoot.InverseTransformPoint(rock.position);
+                occupied.Add(new Vector4(local.x, GroundTop, local.z, 0.5f));
+            }
+        for (int i = 0; i < InitialTrees; i++)
+        {
+            SpawnTree(RandomGroundPoint(0.7f, occupied));
+            trees[^1].gameObject.AddComponent<PopIn>().delay = 0.35f + i * 0.18f;
+        }
+        // 꽃과 풀은 여기저기서 톡톡 돋아난다.
+        for (int i = 0; i < decorations.Count; i++)
+            sprouts.Add(StartCoroutine(Sprout(decorations[i].t, decoScale[i], 0.1f + Random.Range(0f, 1.2f))));
+
+        float t = 0f, inkTime = 1.4f;
+        while (t < inkTime)
+        {
+            t += Time.deltaTime;
+            tint.color = Color.Lerp(BarrenColor, GrassColor, Mathf.SmoothStep(0f, 1f, t / inkTime));
+            yield return null;
+        }
+        if (!civilization.BuildingEra) ground.sharedMaterial = Mat(GrassColor);
+        Destroy(tint);
+
+        // 마지막으로 인간들이 하늘에서 하나둘 내려온다.
+        for (int i = 0; i < 10 && people.Count < MaxPeople; i++)
+        {
+            Vector3 local = RandomGroundPoint(0.3f);
+            local.y = Half - 1.6f;
+            SpawnPerson(local);
+            yield return new WaitForSeconds(0.14f);
+        }
+        bloomRoutine = null;
+    }
+
+    System.Collections.IEnumerator Sprout(Transform t, Vector3 full, float delay)
+    {
+        t.localScale = Vector3.zero;
+        t.gameObject.SetActive(true);
+        yield return new WaitForSeconds(delay);
+        float k = 0f;
+        while (k < 1f)
+        {
+            k = Mathf.Min(1f, k + Time.deltaTime / 0.3f);
+            // 살짝 튀어 오르듯 커진다.
+            float s = 1f + Mathf.Sin(k * Mathf.PI) * 0.35f;
+            t.localScale = full * (k * s);
+            yield return null;
+        }
+        t.localScale = full;
     }
 
     void SpawnPerson(Vector3 local)
@@ -1429,12 +1522,12 @@ public class CubeWorld : MonoBehaviour
             CultureInfo.InvariantCulture,
             "{{\"people\":{0},\"fallen\":{1},\"trees\":{2},\"uprooted\":{3},\"rocks\":{4},\"tilt\":{5:0.0},\"sun\":{6:0.000},\"chaos\":{7:0.00},\"zeroG\":{8},\"camera\":{9},\"quaking\":{10},"
             + "\"era\":{11},\"standing\":{12},\"total\":{13},\"minTilt\":{14:0},\"sunFallen\":{15},\"escaping\":{16},"
-            + "\"debris\":{17},\"entered\":{18},\"scale\":{19:0.00}}}",
+            + "\"debris\":{17},\"entered\":{18},\"scale\":{19:0.00},\"bloomed\":{20}}}",
             people.Count, fallen, trees.Count, uprooted, rocks.Count, TiltAngle, SunLevel, chaos,
             ZeroG ? "true" : "false", cameraMode, Quaking ? "true" : "false",
             (int)civilization.Current, standing, total, civilization.CurrentMinTilt,
             SunFallen ? "true" : "false", Escaping ? "true" : "false",
-            debris, civilization.Entered, targetScale);
+            debris, civilization.Entered, targetScale, Bloomed ? "true" : "false");
         WebBridge.Report(json);
     }
 
