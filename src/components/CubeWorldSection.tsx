@@ -8,11 +8,12 @@ import { loadCubeWorld, onCubeWorldProgress, type UnityInstance, type WorldState
 
 const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
 const ERA_NAMES = ['나무 시대', '나무집 시대', '중세 시대', '아파트 시대', '사이버펑크 시대', '바벨탑', '우주로 탈출']
-const ERA_SUBJECTS = ['나무가', '나무집이', '중세 건물이', '아파트가', '미래 건물이']
 type Phase = 'idle' | 'loading' | 'ready' | 'error'
 
 /** 이 각도 미만의 센서 기울기는 0으로 본다 */
 const SENSOR_DEADZONE = 3
+/** 유니티 CubeWorld.SensorScale 과 같은 값 */
+const UNITY_TILT_SCALE = 1.2
 
 export function CubeWorldSection({
   active,
@@ -50,6 +51,8 @@ export function CubeWorldSection({
   /** 센서 없이 바로 정한 세계 기울기(도). null이면 아직 손대지 않음 */
   const [manualTilt, setManualTilt] = useState<number | null>(null)
   const sunFallenRef = useRef(false)
+  /** Shift+숫자로 잠깐 강제로 정한 기울기(도). null이면 없음 */
+  const [forcedTilt, setForcedTilt] = useState<number | null>(null)
 
   const ready = phase === 'ready'
   const send = useCallback((method: string, value?: string | number) => {
@@ -104,11 +107,34 @@ export function CubeWorldSection({
   const sensorLive = status === 'connected' && !isDemoMode && sensorValue !== undefined
   useEffect(() => {
     if (!ready) return
+    // 유니티는 센서 값을 1.2배로 돌리므로, 세계가 정확히 그 각도가 되게 나눠서 보낸다.
+    if (forcedTilt !== null) send('SetTilt', forcedTilt / UNITY_TILT_SCALE)
     // 0~2°대의 작은 떨림은 무시하고 3° 이상 기울였을 때부터 세계에 반영한다.
-    if (sensorLive) send('SetTilt', Math.abs(sensorValue) < SENSOR_DEADZONE ? 0 : sensorValue)
+    else if (sensorLive) send('SetTilt', Math.abs(sensorValue) < SENSOR_DEADZONE ? 0 : sensorValue)
     else if (manualTilt !== null) send('SetTilt', manualTilt)
     else send('ClearTilt')
-  }, [ready, sensorLive, sensorValue, manualTilt, send])
+  }, [ready, forcedTilt, sensorLive, sensorValue, manualTilt, send])
+
+  // Shift+1~9: 2초 동안 10°~90°로 기울인다. (화면에는 알리지 않는 숨은 명령)
+  useEffect(() => {
+    if (!active) return
+    let timer: number | undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
+      const match = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)
+      if (!match) return
+      event.preventDefault()
+      setForcedTilt(Number(match[1]) * 10)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setForcedTilt(null), 2000)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.clearTimeout(timer)
+      setForcedTilt(null)
+    }
+  }, [active])
 
   // 태양이 떨어지는 순간 한 번만 알린다.
   const sunFallen = world?.sunFallen ?? false
@@ -230,9 +256,6 @@ export function CubeWorldSection({
             <h2 id="world-title" className="t-title">
               상자 속 세계
             </h2>
-            <p className="t-body section-description">
-              제품 가운데의 상자를 흔들고 돌리면 안의 세계도 함께 돌아요. 많이 기울일수록 인조 태양이 밝아집니다. 게임 화면은 끌어서 둘러보고, 스크롤로 확대·축소해요.
-            </p>
           </header>
 
           <section className="card cube-world-card" aria-label="센서와 태양">
@@ -262,13 +285,6 @@ export function CubeWorldSection({
                 aria-label="인조 태양 밝기"
                 aria-valuetext={`${sunPercent}%`}
               />
-              <p className="t-caption card-meta">
-                {sensorLive
-                  ? `센서 ${Math.round(sensorValue ?? 0)}° · 세계 기울기 ${Math.round(world?.tilt ?? 0)}°`
-                  : sunFallen
-                    ? '태양이 떨어졌어요. 세계를 리셋하면 다시 걸려요'
-                    : '밝아지면 10초 동안 유지되고, 더 밝아지지 않으면 천천히 꺼져요'}
-              </p>
             </div>
             {!sensorLive && (
               <>
@@ -291,7 +307,6 @@ export function CubeWorldSection({
                     aria-label="세계 기울기 (센서 대신)"
                     aria-valuetext={`${tiltPercent}도`}
                   />
-                  <p className="t-caption card-meta">센서 대신 상자를 기울여 볼 수 있어요. 빠르게 끌면 흔들려요</p>
                 </div>
               </>
             )}
@@ -308,18 +323,6 @@ export function CubeWorldSection({
                   <li key={name} className={i < era ? 'is-done' : i === era ? 'is-now' : undefined} title={name} />
                 ))}
               </ol>
-              <p className="t-caption card-meta">
-                {era === 0
-                  ? `${world?.minTilt ?? 10}° 기울이면 나무가 뽑혀요. 일어난 인간이 가서 만져야 치워지고, 다 치우면 세상이 커지고 나무집을 지어요`
-                  : era < 5
-                    ? `${world?.minTilt ?? 0}° 기울이면 ${ERA_SUBJECTS[era]} 바로 무너져요. 인간들이 잔해를 다 치우면 세상이 15% 커지고 더 튼튼한 건물을 지어요`
-                    : era === 5
-                      ? world?.sunFallen
-                        ? '태양이 떨어졌어요. 세상을 붙잡던 틀이 터지려 해요…'
-                        : '모든 인간이 탑에 들어가면 꼭대기가 태양을 떨어뜨려요'
-                      : '틀이 터져 나가고 인간들이 무중력 우주로 떠나요'}
-                {world && world.scale > 1.001 && ` · 세상 크기 ×${world.scale.toFixed(2)}`}
-              </p>
             </div>
           </section>
 
@@ -327,7 +330,6 @@ export function CubeWorldSection({
             <div className="control-row">
               <div className="control-copy">
                 <span className="t-label control-name">인간</span>
-                <span className="t-caption card-meta">{people}명이 살고 있어요</span>
               </div>
               <div className="cube-world-stepper">
                 <button type="button" onClick={() => send('RemovePerson')} disabled={!ready || people === 0} aria-label="인간 한 명 줄이기">
