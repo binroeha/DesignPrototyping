@@ -9,13 +9,13 @@ export type GateState = { dir: GateDir | null; amount: number }
  *  - 끝에 닿는 순간까지 이어진 관성 스크롤은 세지 않는다. 손을 떼고 다시 밀거나,
  *    같은 손짓이라도 끝에 닿은 뒤 다시 힘을 주면(휠 값이 커지면) 그때부터 쌓인다.
  *  - 모으는 동안 화면은 움직이지 않는다 (문서 끝이라 더 내려갈 곳이 없다).
- *  - 조금 밀다 멈추면 다시 0으로 돌아간다.
+ *  - 조금 밀다 1초 동안 멈추면 다시 0으로 돌아간다.
  */
 const WHEEL_THRESHOLD = 420 // 휠/트랙패드 deltaY 합 (px)
 const TOUCH_THRESHOLD = 170 // 손가락 이동 거리 (px)
 const KEY_STEP = 140
 const GESTURE_GAP = 180 // 이 시간(ms)보다 쉬었다가 들어온 휠은 새 동작으로 본다
-const IDLE_RESET = 700
+const IDLE_RESET = 1000 // 이 시간 동안 아무 입력이 없으면 게이지를 비우고 안내를 치운다
 
 type Options = {
   /** dir 방향으로 더 밀면 넘어갈 수 있는 상태(화면 끝)인지 */

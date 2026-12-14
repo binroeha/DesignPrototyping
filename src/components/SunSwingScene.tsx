@@ -662,17 +662,8 @@ export function SunSwingScene() {
           aria-label="알루미늄 프로파일이 날아와 A자 프레임과 매달린 상자로 조립되고, 상자 안에 햇님이 매달려 켜지는 동안 상자가 거세게 흔들리다 잦아들어 멈추고, 체스말 인간들이 모여드는 3D 장면"
         />
         <div className="sun-heading">
-          <p className="t-eyebrow">- PROTOTYPE 01 -</p>
+          <p className="t-eyebrow">- DESIGNPROTOTYPING -</p>
           <h1 id="sun-scene-title" className="t-display">{PRODUCT.name}</h1>
-          <p className="t-body sun-heading-concept">{PRODUCT.concept}</p>
-        </div>
-        <div className="section-tag sun-step-tag">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M15.5 8.5l-2 5-5 2 2-5 5-2z" />
-          </svg>
-          <span className="section-tag-label">{STEPS[step].label}</span>
-          <span className="section-tag-sub">STEP {String(step + 1).padStart(2, '0')}</span>
         </div>
         <div className="sun-hint" ref={hintRef} aria-hidden="true">
           <span>스크롤해서 조립하기</span>

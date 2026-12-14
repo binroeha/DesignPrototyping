@@ -1,17 +1,15 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 import type { GateDir } from '../lib/useEdgeGate'
 
-/** 화면 끝에서 더 밀 때 얼마나 밀었는지 채워지는 안내. 다 차면 다음 화면으로 넘어간다. */
+/** 화면 끝에서 더 밀 때 얼마나 밀었는지 채워지는 안내(화살표와 게이지만). 다 차면 다음 화면으로 넘어간다. */
 export function GateHint({
   dir,
   amount,
   visible,
-  children,
 }: {
   dir: GateDir
   amount: number
   visible: boolean
-  children: ReactNode
 }) {
   return (
     <div
@@ -20,7 +18,6 @@ export function GateHint({
       aria-hidden="true"
     >
       <i />
-      <span>{children}</span>
       <b className="gate-hint-bar">
         <span />
       </b>

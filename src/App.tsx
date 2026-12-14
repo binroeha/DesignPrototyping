@@ -33,6 +33,8 @@ export default function App() {
   const [transition, setTransition] = useState<TransitionRun | null>({ id: 0 })
   const [status, setStatus] = useState<Status>('disconnected')
   const [atHeroEnd, setAtHeroEnd] = useState(false)
+  // '정지'에 닿으면 안내를 보이되, 1초 동안 아무 입력이 없으면 치운다.
+  const [heroHintAwake, setHeroHintAwake] = useState(false)
   // 지금 들어오는 값만 세계를 기울인다: DB에 남은 옛 값이나 끊긴 뒤 마지막 값은 쓰지 않는다.
   const [liveValue, setLiveValue] = useState<number | undefined>(undefined)
   const staleTimer = useRef<number | undefined>(undefined)
@@ -72,7 +74,7 @@ export default function App() {
   )
   const gate = useEdgeGate({ atEdge, onPass: (dir) => goTo(dir === 'down' ? 'world' : 'hero') })
 
-  // 조립이 '정지'에 닿는 순간부터 "더 내리면" 안내를 보인다.
+  // 조립이 '정지'에 닿는 순간부터 아래로 넘어가는 안내를 보인다.
   useEffect(() => {
     if (screen !== 'hero') {
       setAtHeroEnd(false)
@@ -93,6 +95,26 @@ export default function App() {
       window.removeEventListener('scroll', check)
       window.removeEventListener('resize', check)
       observer.disconnect()
+    }
+  }, [screen])
+
+  // 스크롤·휠·터치·키 입력이 있으면 안내를 깨우고, 1초 동안 조용하면 다시 재운다.
+  useEffect(() => {
+    if (screen !== 'hero') {
+      setHeroHintAwake(false)
+      return
+    }
+    let timer = 0
+    const wake = () => {
+      setHeroHintAwake(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setHeroHintAwake(false), 1000)
+    }
+    const events = ['wheel', 'scroll', 'touchmove', 'keydown'] as const
+    events.forEach((name) => window.addEventListener(name, wake, { passive: true }))
+    return () => {
+      window.clearTimeout(timer)
+      events.forEach((name) => window.removeEventListener(name, wake))
     }
   }, [screen])
 
@@ -159,14 +181,10 @@ export default function App() {
       <DesignSystemTab />
 
       {screen === 'hero' && (
-        <GateHint dir="down" amount={gate.dir === 'down' ? gate.amount : 0} visible={atHeroEnd || gate.dir === 'down'}>
-          더 내리면 상자 속 세계로
-        </GateHint>
+        <GateHint dir="down" amount={gate.dir === 'down' ? gate.amount : 0} visible={(atHeroEnd && heroHintAwake) || gate.dir === 'down'} />
       )}
       {screen === 'world' && (
-        <GateHint dir="up" amount={gate.dir === 'up' ? gate.amount : 0} visible={gate.dir === 'up'}>
-          더 올리면 조립 화면으로
-        </GateHint>
+        <GateHint dir="up" amount={gate.dir === 'up' ? gate.amount : 0} visible={gate.dir === 'up'} />
       )}
     </>
   )
