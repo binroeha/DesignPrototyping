@@ -5,6 +5,15 @@ import { isDemoMode } from '../lib/supabase'
 import { PRODUCT } from '../product'
 import { loadCubeWorld, onCubeWorldProgress, type UnityInstance, type WorldState } from '../lib/cubeWorld'
 
+const GLITCH_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*;-_+=?<>/'
+/** 고장 난 계기판처럼 아무 뜻 없는 문자열 */
+function glitchText() {
+  const length = 8 + Math.floor(Math.random() * 8)
+  let text = ''
+  for (let i = 0; i < length; i += 1) text += GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)]
+  return text
+}
+
 const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
 // 맨 앞은 태양이 켜지기 전의 황무지. 마지막 칸(???)은 폭발과 함께 ??????????로 바뀐다.
 const ERA_NAMES = ['생명이 없는 시대', '원시 시대', '고대 시대', '중세 시대', '현대 시대', '사이버펑크 시대', '???']
@@ -220,6 +229,18 @@ export function CubeWorldSection({
   const sunManual = !sensorLive && manualSun !== null
   // 끄는 동안에는 손가락 위치를, 놓으면 실제 밝기(10초 뒤 천천히 줄어듦)를 보여 준다.
   const sunPercent = sunManual && sunDragging ? manualSun : reportedSun
+  // 태양이 떨어진 순간부터 밝기 값이 고장 난 것처럼 깨진 문자로 1초에 5번 바뀌고, 틀이 터지면 ???%로 멈춘다.
+  const exploded = world?.exploded ?? false
+  const glitching = sunFallen && !exploded
+  const [glitch, setGlitch] = useState('')
+  useEffect(() => {
+    if (!glitching) return
+    const roll = () => setGlitch(glitchText())
+    roll()
+    const timer = window.setInterval(roll, 200)
+    return () => window.clearInterval(timer)
+  }, [glitching])
+  const sunLabel = exploded ? '???%' : glitching ? glitch : `${sunPercent}%`
   const era = world?.era ?? 0
   // 받은 센서 기울기만 보여 준다 (손으로 움직일 수 없음). 센서 값이 없으면 0°.
   const sensorTilt = sensorLive ? Math.round(sensorValue ?? 0) : 0
@@ -292,9 +313,7 @@ export function CubeWorldSection({
             <div className="cube-world-meter">
               <div className="cube-world-meter-head">
                 <span className="t-label">태양</span>
-                <span className="t-label cube-world-number">
-                  {sunPercent}%
-                </span>
+                <span className={`t-label cube-world-number${glitching ? ' is-glitch' : ''}`}>{sunLabel}</span>
               </div>
               <input
                 className="cube-world-sunslider"
@@ -311,7 +330,7 @@ export function CubeWorldSection({
                 disabled={!ready || sensorLive || sunFallen}
                 style={{ '--fill': `${sunPercent}%` } as CSSProperties}
                 aria-label="태양 밝기"
-                aria-valuetext={`${sunPercent}%`}
+                aria-valuetext={sunLabel}
               />
             </div>
             <div className="card-divider" />

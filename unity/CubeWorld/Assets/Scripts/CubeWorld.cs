@@ -1206,6 +1206,7 @@ public class CubeWorld : MonoBehaviour
     {
         if (Exploded) return;
         Exploded = true;
+        Report();
         Vector3 center = WorldRoot.position;
         foreach (var (wall, _, _) in walls) wall.enabled = false;
 
@@ -1525,12 +1526,12 @@ public class CubeWorld : MonoBehaviour
             CultureInfo.InvariantCulture,
             "{{\"people\":{0},\"fallen\":{1},\"trees\":{2},\"uprooted\":{3},\"rocks\":{4},\"tilt\":{5:0.0},\"sun\":{6:0.000},\"chaos\":{7:0.00},\"zeroG\":{8},\"camera\":{9},\"quaking\":{10},"
             + "\"era\":{11},\"standing\":{12},\"total\":{13},\"minTilt\":{14:0},\"sunFallen\":{15},\"escaping\":{16},"
-            + "\"debris\":{17},\"entered\":{18},\"scale\":{19:0.00},\"bloomed\":{20}}}",
+            + "\"debris\":{17},\"entered\":{18},\"scale\":{19:0.00},\"bloomed\":{20},\"exploded\":{21}}}",
             people.Count, fallen, trees.Count, uprooted, rocks.Count, TiltAngle, SunLevel, chaos,
             ZeroG ? "true" : "false", cameraMode, Quaking ? "true" : "false",
             (int)civilization.Current, standing, total, civilization.CurrentMinTilt,
             SunFallen ? "true" : "false", Escaping ? "true" : "false",
-            debris, civilization.Entered, targetScale, Bloomed ? "true" : "false");
+            debris, civilization.Entered, targetScale, Bloomed ? "true" : "false", Exploded ? "true" : "false");
         WebBridge.Report(json);
     }
 
