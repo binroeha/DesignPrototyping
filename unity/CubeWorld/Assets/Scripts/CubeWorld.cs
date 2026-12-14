@@ -669,7 +669,13 @@ public class CubeWorld : MonoBehaviour
         sunLight.type = LightType.Point;
         sunLight.range = 14f;
         sunLight.color = Hex("#ffe2a8");
-        sunLight.shadows = LightShadows.None;
+        // 상자 속에서 그림자를 드리우는 빛은 태양 하나뿐이다.
+        sunLight.shadows = LightShadows.Soft;
+        sunLight.shadowStrength = 0.6f;
+        sunLight.shadowBias = 0.03f;
+        sunLight.shadowNormalBias = 0.3f;
+        sunLight.shadowNearPlane = 0.1f;
+        if (keyLight != null) keyLight.shadows = LightShadows.None;
 
         glow = GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
         glow.name = "SunGlow";
@@ -931,9 +937,6 @@ public class CubeWorld : MonoBehaviour
         Part(PrimitiveType.Cylinder, visual, new Vector3(0f, -0.08f, 0f), new Vector3(0.17f, 0.13f, 0.17f), color);
         Part(PrimitiveType.Sphere, visual, new Vector3(0f, 0.06f, 0f), new Vector3(0.25f, 0.06f, 0.25f), baseColor);
         Part(PrimitiveType.Sphere, visual, new Vector3(0f, 0.19f, 0f), Vector3.one * 0.22f, color);
-        Color eye = Hex("#222222");
-        Part(PrimitiveType.Sphere, visual, new Vector3(-0.04f, 0.21f, 0.095f), Vector3.one * 0.032f, eye);
-        Part(PrimitiveType.Sphere, visual, new Vector3(0.04f, 0.21f, 0.095f), Vector3.one * 0.032f, eye);
 
         var person = go.AddComponent<Person>();
         person.visual = visual;
@@ -1042,6 +1045,7 @@ public class CubeWorld : MonoBehaviour
         {
             // 낮에 화면이 하얗게 날아가지 않도록 최대 밝기는 조금 눌러 둔다.
             sunLight.intensity = level * bright;
+            sunLight.shadowStrength = Mathf.Lerp(0.25f, 0.7f, level);
             sunLight.color = Color.Lerp(sunColor, Color.white, 0.25f);
         }
         if (glow != null && !SunFallen)
@@ -1056,7 +1060,6 @@ public class CubeWorld : MonoBehaviour
             // 한낮에는 또렷한 흰 햇빛과 진한 그림자, 노을 무렵에는 낮고 따뜻한 빛
             keyLight.intensity = Mathf.Lerp(0.18f, 0.18f + (0.88f - 0.18f) * bright, Mathf.Pow(level, 0.8f));
             keyLight.color = Ramp(KeyLightRamp, level);
-            keyLight.shadowStrength = Mathf.Lerp(0.25f, 0.7f, level);
         }
         RenderSettings.ambientLight = Color.Lerp(AmbientRamp[0], Ramp(AmbientRamp, level), bright);
 

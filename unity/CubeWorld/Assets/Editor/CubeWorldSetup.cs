@@ -49,7 +49,8 @@ public static class CubeWorldSetup
         light.type = LightType.Directional;
         light.intensity = 0.7f;
         light.color = new Color(1f, 0.97f, 0.92f);
-        light.shadows = LightShadows.Soft;
+        // 그림자는 상자 속 태양만 드리운다.
+        light.shadows = LightShadows.None;
         light.shadowStrength = 0.55f;
         lightObject.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
 
