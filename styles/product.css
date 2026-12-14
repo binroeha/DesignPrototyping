@@ -46,6 +46,8 @@
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: -0.02em;
+  word-break: keep-all;
+  text-wrap: balance;
 }
 .pi-concept-text em {
   font-style: normal;
@@ -80,32 +82,33 @@
 .pi-hero-stage { position: relative; aspect-ratio: 1 / 1; }
 .pi-halo {
   position: absolute;
-  inset: 8% 6% 4% 10%;
+  inset: 4% 2% 6% 2%;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.55) 45%, rgba(255, 255, 255, 0) 70%);
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.5) 38%, rgba(255, 255, 255, 0) 68%);
+}
+/* 바닥에 살짝 내려앉은 그림자: 사진이 배경 위에 떠 보이지 않게 */
+.pi-floor {
+  position: absolute;
+  left: 18%;
+  right: 12%;
+  bottom: 5%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(51, 108, 165, 0.22), rgba(51, 108, 165, 0));
 }
 .pi-hero-main {
   position: absolute;
-  right: 2%;
-  bottom: 2%;
-  width: 78%;
-  filter: drop-shadow(0 24px 30px rgba(9, 45, 99, 0.22));
-}
-.pi-hero-sub {
-  position: absolute;
-  left: 0;
-  top: 4%;
-  width: 34%;
-  padding: 14px;
-  border-radius: var(--radius-xl);
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow: var(--shadow-card);
-  transform: rotate(-6deg);
+  left: 50%;
+  bottom: 7%;
+  width: 70%;
+  transform: translateX(-50%);
+  /* 사진의 차가운 회색과 강한 대비를 하늘 배경 쪽으로 살짝 누그러뜨린다 */
+  filter: saturate(0.82) contrast(0.9) brightness(1.05) drop-shadow(0 18px 24px rgba(51, 108, 165, 0.16));
 }
 .pi-stamp {
   position: absolute;
-  right: 4%;
-  top: 6%;
+  right: 8%;
+  top: 10%;
   padding: 6px 14px;
   border-radius: var(--radius-pill);
   background: var(--color-accent-pink);

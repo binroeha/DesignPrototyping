@@ -103,12 +103,11 @@ export function ProductIntro() {
             <div className="pi-concept">
               <span className="pi-tag">CONCEPT</span>
               <p className="pi-concept-text">
-                햇님의 <em>흔들림</em>에 따라 <em>밝기</em>가 변하는 램프
+                상자의 <em>흔들림</em>에 따라 <em>밝기</em>가 변하는 램프
               </p>
             </div>
             <p className="t-body pi-lead">
-              그네에 매달린 상자 속 햇님을 손으로 흔들면 빛이 달라지고, 화면 속 작은 세계도 함께 기울어진다.
-              손끝의 흔들림이 빛이 되고, 빛이 하나의 세계를 움직이는 조명이다.
+              그네에 매달린 상자를 흔들면 햇님이 깨어나고, 상자도 함께 깨어난다.
             </p>
             <ul className="pi-chips" aria-label="키워드">
               {KEYWORDS.map((k) => (
@@ -122,7 +121,7 @@ export function ProductIntro() {
           <div className="pi-hero-stage" aria-hidden="true">
             <span className="pi-halo" />
             <img className="pi-hero-main" src={asset('lamp-side.webp')} alt="" />
-            <img className="pi-hero-sub" src={asset('lamp-front.webp')} alt="" />
+            <span className="pi-floor" />
             <span className="pi-stamp">REAL PRODUCT</span>
           </div>
         </div>
