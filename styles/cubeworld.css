@@ -83,7 +83,7 @@
 .cube-world-header { margin-bottom: 0; }
 .cube-world-card { padding: var(--space-4) var(--space-6); }
 .cube-world-number { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
-.cube-world-number.is-glitch { max-width: 70%; overflow: hidden; white-space: nowrap; color: var(--color-accent-pink); font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.02em; }
+.cube-world-number.is-glitch { max-width: 70%; overflow: hidden; white-space: nowrap; font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.02em; }
 
 .cube-world-meter { display: flex; flex-direction: column; gap: var(--space-2); }
 .cube-world-meter p { margin: 0; }
