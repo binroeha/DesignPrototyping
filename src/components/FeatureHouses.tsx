@@ -130,6 +130,7 @@ function BabelRoof() {
     <svg className="house-roof" viewBox="0 -10 300 214" aria-hidden="true">
       {/* 짓다 만 맨 꼭대기 */}
       <path d="M104 14V2h16v6h14V-4h16v10h14V0h16v14z" fill="#e6cfa1" />
+      {/* 밝은 돌 벽을 먼저 다 깔고 */}
       {tiers.map(({ w, y }, i) => {
         const x = 150 - w / 2
         let n = Math.floor((w - 20) / 46)
@@ -140,11 +141,13 @@ function BabelRoof() {
             {Array.from({ length: n }, (_, k) => (
               <rect key={k} x={150 + (k - (n - 1) / 2) * 46 - 6} y={y + 15} width={12} height={18} rx={6} fill="#a88d6a" />
             ))}
-            {/* 층 위의 처마 */}
-            <rect x={x - 7} y={y - 3} width={w + 14} height={7} rx={3.5} fill="#c8a878" />
           </g>
         )
       })}
+      {/* 어두운 처마는 언제나 벽 위에 올린다 */}
+      {tiers.map(({ w, y }) => (
+        <rect key={`eave-${y}`} x={150 - w / 2 - 7} y={y - 3} width={w + 14} height={7} rx={3.5} fill="#c8a878" />
+      ))}
     </svg>
   )
 }
