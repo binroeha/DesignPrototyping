@@ -13,6 +13,8 @@ type Phase = 'idle' | 'loading' | 'ready' | 'error'
 const SENSOR_DEADZONE = 3
 /** 유니티 CubeWorld.SensorScale 과 같은 값 */
 const UNITY_TILT_SCALE = 1.2
+/** 센서 기울기 표시 막대의 양 끝 각도 */
+const TILT_RANGE = 75
 
 /** 페이지 배경 --gradient-sky-haze (위 #bfe4f6 → 아래 #e8e4ec) 에서 t(0~1) 위치의 색 */
 const SKY_TOP = [0xbf, 0xe4, 0xf6]
@@ -53,8 +55,6 @@ export function CubeWorldSection({
   /** 센서 없이 바로 정한 태양 밝기(0~100). null이면 아직 손대지 않음 */
   const [manualSun, setManualSun] = useState<number | null>(null)
   const [sunDragging, setSunDragging] = useState(false)
-  /** 센서 없이 바로 정한 세계 기울기(도). null이면 아직 손대지 않음 */
-  const [manualTilt, setManualTilt] = useState<number | null>(null)
   const sunFallenRef = useRef(false)
   /** Shift+숫자로 잠깐 강제로 정한 기울기(도). null이면 없음 */
   const [forcedTilt, setForcedTilt] = useState<number | null>(null)
@@ -116,9 +116,8 @@ export function CubeWorldSection({
     if (forcedTilt !== null) send('SetTilt', forcedTilt / UNITY_TILT_SCALE)
     // 0~2°대의 작은 떨림은 무시하고 3° 이상 기울였을 때부터 세계에 반영한다.
     else if (sensorLive) send('SetTilt', Math.abs(sensorValue) < SENSOR_DEADZONE ? 0 : sensorValue)
-    else if (manualTilt !== null) send('SetTilt', manualTilt)
     else send('ClearTilt')
-  }, [ready, forcedTilt, sensorLive, sensorValue, manualTilt, send])
+  }, [ready, forcedTilt, sensorLive, sensorValue, send])
 
   // 게임 속 낮 하늘을 페이지 배경과 똑같이: 게임 화면 위·아래 높이의 배경 그라데이션 색을 보낸다.
   useEffect(() => {
@@ -174,7 +173,6 @@ export function CubeWorldSection({
   }, [ready, sensorLive, manualSun, send])
 
   const handleSunChange = (event: ChangeEvent<HTMLInputElement>) => setManualSun(Number(event.target.value))
-  const handleTiltChange = (event: ChangeEvent<HTMLInputElement>) => setManualTilt(Number(event.target.value))
 
   // 화면 밖에 있을 때는 세계를 멈춰 둔다.
   useEffect(() => {
@@ -221,7 +219,9 @@ export function CubeWorldSection({
   // 끄는 동안에는 손가락 위치를, 놓으면 실제 밝기(10초 뒤 천천히 줄어듦)를 보여 준다.
   const sunPercent = sunManual && sunDragging ? manualSun : reportedSun
   const era = world?.era ?? 0
-  const tiltPercent = manualTilt ?? 0
+  // 받은 센서 기울기만 보여 준다 (손으로 움직일 수 없음). 센서 값이 없으면 0°.
+  const sensorTilt = sensorLive ? Math.round(sensorValue ?? 0) : 0
+  const sensorTiltPos = ((Math.max(-TILT_RANGE, Math.min(TILT_RANGE, sensorTilt)) + TILT_RANGE) / (TILT_RANGE * 2)) * 100
   const people = world?.people ?? 0
 
   return (
@@ -307,30 +307,24 @@ export function CubeWorldSection({
                 aria-valuetext={`${sunPercent}%`}
               />
             </div>
-            {!sensorLive && (
-              <>
-                <div className="card-divider" />
-                <div className="cube-world-meter">
-                  <div className="cube-world-meter-head">
-                    <span className="t-label">세계 기울기</span>
-                    <span className="t-label cube-world-number">{Math.round(world?.tilt ?? 0)}°</span>
-                  </div>
-                  <input
-                    className="cube-world-sunslider cube-world-tiltslider"
-                    type="range"
-                    min={-75}
-                    max={75}
-                    step={1}
-                    value={tiltPercent}
-                    onChange={handleTiltChange}
-                    disabled={!ready}
-                    style={{ '--fill': `${((tiltPercent + 75) / 150) * 100}%` } as CSSProperties}
-                    aria-label="세계 기울기 (센서 대신)"
-                    aria-valuetext={`${tiltPercent}도`}
-                  />
-                </div>
-              </>
-            )}
+            <div className="card-divider" />
+            <div className="cube-world-meter">
+              <div className="cube-world-meter-head">
+                <span className="t-label">센서 기울기</span>
+                <span className="t-label cube-world-number">{sensorTilt}°</span>
+              </div>
+              <div
+                className="cube-world-tiltmeter"
+                role="meter"
+                aria-label="센서 기울기"
+                aria-valuemin={-TILT_RANGE}
+                aria-valuemax={TILT_RANGE}
+                aria-valuenow={sensorTilt}
+                aria-valuetext={`${sensorTilt}도`}
+              >
+                <span style={{ left: `calc(11px + (100% - 22px) * ${sensorTiltPos / 100})` }} />
+              </div>
+            </div>
             <div className="card-divider" />
             <div className="cube-world-meter">
               <div className="cube-world-meter-head">
