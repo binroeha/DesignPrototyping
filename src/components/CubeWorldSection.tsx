@@ -291,7 +291,7 @@ export function CubeWorldSection({
           <section className="card cube-world-card" aria-label="태양과 시대">
             <div className="cube-world-meter">
               <div className="cube-world-meter-head">
-                <span className="t-label">인조 태양</span>
+                <span className="t-label">태양</span>
                 <span className="t-label cube-world-number">
                   {sunPercent}%
                 </span>
@@ -310,7 +310,7 @@ export function CubeWorldSection({
                 onBlur={() => setSunDragging(false)}
                 disabled={!ready || sensorLive || sunFallen}
                 style={{ '--fill': `${sunPercent}%` } as CSSProperties}
-                aria-label="인조 태양 밝기"
+                aria-label="태양 밝기"
                 aria-valuetext={`${sunPercent}%`}
               />
             </div>

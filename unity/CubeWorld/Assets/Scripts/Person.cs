@@ -135,7 +135,7 @@ public class Person : MonoBehaviour
             }
             else
             {
-                // 인조 태양이 밝을수록 신나서 빨리 뛰어다닌다.
+                // 태양이 밝을수록 신나서 빨리 뛰어다닌다.
                 float speed = baseSpeed * (1f + world.SunLevel * 1.4f);
                 desired = toTarget.normalized * speed;
             }

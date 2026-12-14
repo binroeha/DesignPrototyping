@@ -324,7 +324,7 @@ public class CubeWorld : MonoBehaviour
             LayoutShell(GroundTop - oldGround);
         }
 
-        // 인조 태양: 기울기가 클수록 밝아진다.
+        // 태양: 기울기가 클수록 밝아진다.
         // 웹 페이지에서 바를 끌어 정한 값이 있으면 그 값을 쓴다.
         float x = Mathf.Clamp01((TiltAngle - SunMinTilt) / (SunMaxTilt - SunMinTilt));
         float raw = manualSun ? manualSunLevel : Mathf.Pow(x, SunGamma);
@@ -647,7 +647,7 @@ public class CubeWorld : MonoBehaviour
                 for (int b = -1; b <= 1; b += 2)
                     frameBars.Add((Box("Frame", WorldRoot, Vector3.zero, Vector3.one, frame, false), axis, a, b));
 
-        // 인조 태양: 천장 한가운데 매달려 있다.
+        // 태양: 천장 한가운데 매달려 있다.
         sun = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
         sun.name = "Sun";
         sun.SetParent(WorldRoot, false);
