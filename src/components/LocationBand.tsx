@@ -33,11 +33,11 @@ export function LocationBand({
   onNavigate,
 }: {
   screen: Screen
-  /** 화면 전환 장면이 덮고 있는 동안: 펼친 채로 기다렸다가, 끝난 뒤부터 2초를 센다 */
+  /** 화면 전환 장면이 덮고 있는 동안: 접어 두었다가, 끝난 뒤에 펼쳐 2초를 센다 */
   hold: boolean
   onNavigate: (next: Screen) => void
 }) {
-  const [shown, setShown] = useState(true)
+  const [shown, setShown] = useState(false)
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLElement>(null)
 
@@ -45,9 +45,13 @@ export function LocationBand({
     setOpen(false)
   }, [screen])
 
+  // 전환 화면이 덮고 있는 동안에는 접어 둔다. 전환이 끝나 새 화면이 드러난 뒤에 펼쳐 2초간 보여 준다.
   useEffect(() => {
+    if (hold) {
+      setShown(false)
+      return
+    }
     setShown(true)
-    if (hold) return
     const timer = window.setTimeout(() => setShown(false), SHOW_MS)
     return () => window.clearTimeout(timer)
   }, [screen, hold])

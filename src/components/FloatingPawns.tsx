@@ -246,7 +246,7 @@ export function FloatingPawns() {
     })
 
     // 칸 안 체스말 자리(슬롯)의 위치를 무대 기준으로 재어 둔다.
-    let anchors: { x: number y: number size: number }[] = []
+    let anchors: { x: number; y: number; size: number }[] = []
     let width = 1
     let height = 1
     const measure = () => {
