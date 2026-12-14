@@ -7,7 +7,7 @@ import { loadCubeWorld, onCubeWorldProgress, type UnityInstance, type WorldState
 
 const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
 // 맨 앞은 태양이 켜지기 전의 황무지. 마지막 칸(???)은 폭발과 함께 ??????????로 바뀐다.
-const ERA_NAMES = ['생명이 없는 시대', '고대 시대', '나무집 시대', '중세 시대', '현대 시대', '사이버펑크 시대', '???']
+const ERA_NAMES = ['생명이 없는 시대', '원시 시대', '고대 시대', '중세 시대', '현대 시대', '사이버펑크 시대', '???']
 const ESCAPE_NAME = '??????????'
 type Phase = 'idle' | 'loading' | 'ready' | 'error'
 
