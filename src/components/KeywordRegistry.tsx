@@ -25,6 +25,9 @@ export const KEYWORDS: {
       '알루미늄 프로파일로 짠 A자 프레임에 상자를 매달아, 손끝으로 밀면 그네처럼 앞뒤로 흔들린다. 회전축은 3D 프린팅으로 직접 설계해 출력했고, 흰색 축 캡이 프로파일 끝을 감싸 손에 닿는 모서리를 둥글게 만든다. 상자를 밀면 기울기 센서가 기울어진 각도를 실시간으로 읽어 빛과 화면 속 세계로 보낸다.',
     photos: [
       { src: 'pivot.webp', alt: '프레임 꼭대기의 흰색 회전축 캡' },
+      { src: 'swing-cap.webp', alt: '배터리 단자 아래 흰색 축 캡과 회색 핀 머리' },
+      { src: 'swing-foot.webp', alt: '프레임 다리와 바닥 프로파일이 만나는 모서리' },
+      { src: 'swing-top.webp', alt: '둥근 축 캡으로 감싼 프레임 꼭대기 모서리와 매달린 상자' },
       { src: 'hinge-cad-1.webp', alt: '경첩 부품 3D 모델: 회전축 핀과 흡착판' },
       { src: 'hinge-cad-2.webp', alt: '경첩 축 캡 3D 모델' },
     ],
@@ -143,7 +146,7 @@ export function KeywordRegistry() {
           <img src={asset(k.visual.src)} alt="" />
         </div>
 
-        <ul className="reg-thumbs" aria-label="사진 더 보기">
+        <ul className={`reg-thumbs${k.photos.length > 4 ? " is-many" : ""}`} aria-label="사진 더 보기">
           {k.photos.map((p, i) => (
             <li key={p.src}>
               <button
