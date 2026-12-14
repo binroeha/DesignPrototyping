@@ -131,13 +131,20 @@ a { color: inherit; text-decoration: none; }
 }
 .intro-transition.is-load { opacity: 1; transform: scale(1); transition: all var(--duration-instant) var(--easing-enter); }
 .intro-transition.is-end { transform: scale(1) perspective(9000px) rotateX(-90deg); }
-.intro-shapes { position: absolute; inset: 0; }
-.intro-shape { position: absolute; display: block; aspect-ratio: 1; transform: rotate(var(--shape-rotate)); transform-origin: center; }
-.intro-shape svg { display: block; width: 100%; height: 100%; opacity: 0.92; }
-.is-load .intro-shape { animation: intro-size var(--shape-duration) 0.2s; }
-.is-load .intro-shape.spin-size2 { animation-name: intro-size2; }
-@keyframes intro-size  { 0% { opacity: 1; transform: rotate(var(--shape-rotate)) scale(1); } 100% { opacity: 0.7; transform: rotate(calc(var(--shape-rotate) + 2turn)) scale(4); } }
-@keyframes intro-size2 { 0% { opacity: 1; transform: rotate(var(--shape-rotate)) scale(1); } 100% { opacity: 0.7; transform: rotate(calc(var(--shape-rotate) - 2turn)) scale(4); } }
+.intro-items { position: absolute; inset: 0; overflow: hidden; }
+.intro-item {
+  position: absolute;
+  display: block;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  transform: rotate(var(--item-tilt)) scale(0);
+  opacity: 0;
+}
+.intro-item svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 9px rgba(9, 45, 99, 0.16)); }
+.is-load .intro-item { animation: intro-pop 360ms var(--easing-overshoot) var(--item-delay) forwards; }
+.is-load .intro-item svg { animation: intro-bob 1.6s ease-in-out calc(var(--item-delay) + 0.36s) infinite alternate; }
+@keyframes intro-pop { 0% { opacity: 0; transform: rotate(calc(var(--item-tilt) - 40deg)) scale(0); } 100% { opacity: 1; transform: rotate(var(--item-tilt)) scale(1); } }
+@keyframes intro-bob { 0% { transform: translateY(0); } 100% { transform: translateY(-6%); } }
 .intro-loading {
   position: absolute;
   inset: 0;
