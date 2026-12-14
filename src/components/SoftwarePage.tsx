@@ -19,7 +19,7 @@ export function SoftwarePage() {
         <div className="pi-wrap">
           <header className="pi-head">
             <p className="t-eyebrow">- SOFTWARE -</p>
-            <h3 id="pi-software" className="t-title">소프트웨어</h3>
+            <h3 id="pi-software" className="t-title">작동 원리</h3>
           </header>
 
           <ol className="pi-flow" aria-label="연결 흐름: 램프, 아두이노, 블루투스, CoolTerm, Supabase, 웹">
@@ -40,21 +40,29 @@ export function SoftwarePage() {
       <section className="pi-section pi-design" aria-labelledby="pi-design">
         <div className="pi-wrap">
           <header className="pi-head">
-            <p className="t-eyebrow">- DESIGN -</p>
+            <p className="t-eyebrow">- SOFTWARE -</p>
             <h3 id="pi-design" className="t-title">디자인 테마와 디자인 시스템</h3>
           </header>
           <FloatingPawns />
         </div>
       </section>
 
-      <section className="pi-section" aria-label="키워드에서 이어진 기능">
+      <section className="pi-section" aria-labelledby="pi-features">
         <div className="pi-wrap">
+          <header className="pi-head">
+            <p className="t-eyebrow">- SOFTWARE -</p>
+            <h3 id="pi-features" className="t-title">키워드 파생 기능</h3>
+          </header>
           <FeatureHouses />
         </div>
       </section>
 
-      <section className="pi-section pi-last" aria-label="모바일과 디자인 시스템 문서">
+      <section className="pi-section pi-last" aria-labelledby="pi-appendix">
         <div className="pi-wrap">
+          <header className="pi-head">
+            <p className="t-eyebrow">- SOFTWARE -</p>
+            <h3 id="pi-appendix" className="t-title">어펜딕스</h3>
+          </header>
           <LandmarkBuildings qr={asset('qr.svg')} url={SITE_URL} pdf={pdf} />
         </div>
       </section>

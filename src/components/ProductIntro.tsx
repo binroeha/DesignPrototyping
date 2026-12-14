@@ -48,7 +48,7 @@ export function ProductIntro() {
       <section className="pi-section" aria-labelledby="pi-keywords">
         <div className="pi-wrap">
           <header className="pi-head">
-            <p className="t-eyebrow">- KEYWORD -</p>
+            <p className="t-eyebrow">- PRODUCT -</p>
             <h3 id="pi-keywords" className="t-title">세 가지의 구성요소</h3>
           </header>
           <KeywordRegistry />
@@ -63,7 +63,7 @@ export function ProductIntro() {
             <img className="pi-night-b" src={asset('lamp-tilt.webp')} alt="" loading="lazy" />
           </div>
           <div className="pi-night-copy">
-            <p className="t-eyebrow">- LIGHT -</p>
+            <p className="t-eyebrow">- PRODUCT -</p>
             <h3 id="pi-night-title" className="t-title">상자 속에 뜨는 해</h3>
             <p className="t-body">
               알루미늄 프로파일로 짠 프레임에 3D 프린팅 경첩을 달아 상자를 매달았다. 상자는 반투명 아크릴 큐브로
