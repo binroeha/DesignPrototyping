@@ -3,6 +3,7 @@ import { PageTransition, TRANSITION_CLASS, type TransitionRun } from './componen
 import { GateHint } from './components/GateHint'
 import { DesignSystemTab } from './components/DesignSystemTab'
 import { CubeWorldSection } from './components/CubeWorldSection'
+import { ProductIntro } from './components/ProductIntro'
 import { HERO_STOP_RAW, heroProgress, jumpToHeroProgress } from './lib/sunScroll'
 import { canScrollInside, useEdgeGate, type GateDir } from './lib/useEdgeGate'
 import { connectSensor, disconnectSensor, setLedPower } from './lib/device'
@@ -15,11 +16,13 @@ const SunSwingScene = lazy(() =>
 )
 
 /*
- * 화면은 두 개뿐이고, 한 번에 하나만 문서에 놓인다 (다른 화면이 위아래로 비치지 않게).
- *   hero   스크롤 조립 장면. 끝까지 내린 뒤 한 번 더 충분히 밀면 → world
- *   world  상자 속 세계. 맨 위에서 한 번 더 충분히 올리면 → hero의 끝(정지 상태)
+ * 화면은 세 개이고, 한 번에 하나만 문서에 놓인다 (다른 화면이 위아래로 비치지 않게).
+ *   hero   스크롤 조립 장면. 끝까지 내린 뒤 한 번 더 충분히 밀면 → intro
+ *   intro  제품 소개. 맨 아래에서 더 밀면 → world, 맨 위에서 더 올리면 → hero의 끝(정지 상태)
+ *   world  상자 속 세계. 맨 위에서 한 번 더 충분히 올리면 → intro의 맨 아래
  */
-type Screen = 'hero' | 'world'
+type Screen = 'hero' | 'intro' | 'world'
+const ORDER: Screen[] = ['hero', 'intro', 'world']
 
 const maxScroll = () => document.documentElement.scrollHeight - window.innerHeight
 
@@ -28,7 +31,8 @@ const SENSOR_STALE_MS = 3000
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('hero')
-  const pendingScroll = useRef<Screen | null>(null)
+  // 화면을 바꾼 뒤 옮길 위치: 아래로 왔으면 새 화면의 처음, 위로 왔으면 끝
+  const pendingScroll = useRef<{ screen: Screen; at: 'start' | 'end' } | null>(null)
   // 첫 진입 때 한 번 재생하고, 이후 화면 이동마다 다시 재생한다.
   const [transition, setTransition] = useState<TransitionRun | null>({ id: 0 })
   const [status, setStatus] = useState<Status>('disconnected')
@@ -39,14 +43,14 @@ export default function App() {
   const [liveValue, setLiveValue] = useState<number | undefined>(undefined)
   const staleTimer = useRef<number | undefined>(undefined)
 
-  const goTo = useCallback((next: Screen) => {
+  const goTo = useCallback((next: Screen, at: 'start' | 'end') => {
     setTransition((current) =>
       current
         ? current
         : {
             id: Date.now(),
             onCovered: () => {
-              pendingScroll.current = next
+              pendingScroll.current = { screen: next, at }
               setScreen(next)
             },
           },
@@ -56,15 +60,38 @@ export default function App() {
   // 화면이 바뀐 직후(그리기 전에) 새 화면의 시작 위치로 옮긴다.
   useLayoutEffect(() => {
     const target = pendingScroll.current
-    if (target !== screen) return
+    if (!target || target.screen !== screen) return
     pendingScroll.current = null
-    if (screen === 'hero') jumpToHeroProgress(1)
-    else window.scrollTo({ top: 0, behavior: 'instant' })
+    if (screen === 'hero') {
+      jumpToHeroProgress(1)
+      return
+    }
+    window.scrollTo({ top: target.at === 'end' ? maxScroll() : 0, behavior: 'instant' })
+    if (target.at !== 'end') return
+    // 사진이 늦게 불러와져 페이지가 길어져도 잠깐 동안은 맨 아래에 붙어 있는다.
+    const stick = () => window.scrollTo({ top: maxScroll(), behavior: 'instant' })
+    const observer = new ResizeObserver(stick)
+    observer.observe(document.body)
+    const stop = () => observer.disconnect()
+    const timer = window.setTimeout(stop, 1500)
+    // 넘어온 손짓의 남은 휠은 무시하고, 그 뒤에 직접 스크롤하면 바로 놓아 준다.
+    const listenTimer = window.setTimeout(() => {
+      window.addEventListener('wheel', stop, { once: true, passive: true })
+      window.addEventListener('touchstart', stop, { once: true, passive: true })
+    }, 600)
+    return () => {
+      window.clearTimeout(timer)
+      window.clearTimeout(listenTimer)
+      window.removeEventListener('wheel', stop)
+      window.removeEventListener('touchstart', stop)
+      stop()
+    }
   }, [screen])
 
   const atEdge = useCallback(
     (dir: GateDir, target: EventTarget | null) => {
       if (screen === 'hero') return dir === 'down' && window.scrollY >= maxScroll() - 2
+      if (screen === 'intro') return dir === 'down' ? window.scrollY >= maxScroll() - 2 : window.scrollY <= 2
       if (dir !== 'up' || window.scrollY > 2) return false
       // 게임 화면을 끄는 손짓과, 아직 위로 스크롤할 수 있는 패널 안에서는 넘어가지 않는다.
       if (target instanceof Element && target.closest('.cube-world-drag')) return false
@@ -72,7 +99,13 @@ export default function App() {
     },
     [screen],
   )
-  const gate = useEdgeGate({ atEdge, onPass: (dir) => goTo(dir === 'down' ? 'world' : 'hero') })
+  const gate = useEdgeGate({
+    atEdge,
+    onPass: (dir) => {
+      const next = ORDER[ORDER.indexOf(screen) + (dir === 'down' ? 1 : -1)]
+      if (next) goTo(next, dir === 'down' ? 'start' : 'end')
+    },
+  })
 
   // 조립이 '정지'에 닿는 순간부터 아래로 넘어가는 안내를 보인다.
   useEffect(() => {
@@ -166,6 +199,8 @@ export default function App() {
           </Suspense>
         </div>
 
+        {screen === 'intro' && <ProductIntro />}
+
         <CubeWorldSection
           active={screen === 'world'}
           status={status}
@@ -182,6 +217,12 @@ export default function App() {
 
       {screen === 'hero' && (
         <GateHint dir="down" amount={gate.dir === 'down' ? gate.amount : 0} visible={(atHeroEnd && heroHintAwake) || gate.dir === 'down'} />
+      )}
+      {screen === 'intro' && (
+        <>
+          <GateHint dir="up" amount={gate.dir === 'up' ? gate.amount : 0} visible={gate.dir === 'up'} />
+          <GateHint dir="down" amount={gate.dir === 'down' ? gate.amount : 0} visible={gate.dir === 'down'} />
+        </>
       )}
       {screen === 'world' && (
         <GateHint dir="up" amount={gate.dir === 'up' ? gate.amount : 0} visible={gate.dir === 'up'} />
