@@ -369,9 +369,8 @@
 .pi-btn-sample { padding: 8px 18px; border-radius: var(--radius-button); background: var(--color-bg-accent); color: var(--color-text-inverse); font-size: 14px; font-weight: 600; }
 .pi-chip-sample { padding: 8px 14px; border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); font-size: 13px; }
 
-.pi-sub { margin: 72px 0 var(--space-6); font-family: var(--font-display); font-size: 24px; font-weight: 700; }
 /* 파생 기능: 게임 속 집 모양 배너 ------------------------------------- */
-.houses { position: relative; padding-bottom: 28px; }
+.houses { position: relative; margin-top: 88px; padding-bottom: 28px; }
 .houses-row { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 40px; margin: 0; padding: 0 12px; list-style: none; }
 .house { position: relative; display: flex; flex-direction: column; filter: drop-shadow(0 10px 18px rgba(9, 45, 99, 0.1)); }
 .house-roof { display: block; width: 100%; height: auto; overflow: visible; }
@@ -424,17 +423,6 @@
 .house-wood .house-door { background: #b58763; }
 .house-medieval .house-door { background: #9c8269; }
 .house-modern .house-door { width: 70px; border-radius: 4px 4px 0 0; background: #b9c7d4; }
-.house-era {
-  position: absolute;
-  left: 50%;
-  bottom: -22px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 500;
-  color: #5d7a4a;
-}
 /* 집들이 서 있는 잔디 땅 */
 .houses-ground {
   position: absolute;

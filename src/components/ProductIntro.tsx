@@ -162,7 +162,6 @@ export function ProductIntro() {
             </article>
           </div>
 
-          <h4 className="pi-sub">키워드에서 파생된 기능</h4>
           <FeatureHouses />
         </div>
       </section>
