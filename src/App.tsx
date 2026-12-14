@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PageTransition, TRANSITION_CLASS, type TransitionRun } from './components/PageTransition'
 import { GateHint } from './components/GateHint'
-import { DesignSystemTab } from './components/DesignSystemTab'
+import { LocationBand } from './components/LocationBand'
 import { CubeWorldSection } from './components/CubeWorldSection'
 import { ProductIntro } from './components/ProductIntro'
 import { HERO_STOP_RAW, heroProgress, jumpToHeroProgress } from './lib/sunScroll'
@@ -213,7 +213,7 @@ export default function App() {
         />
       </main>
 
-      <DesignSystemTab />
+      <LocationBand screen={screen} hold={transition !== null} onNavigate={(next) => goTo(next, 'start')} />
 
       {screen === 'hero' && (
         <GateHint dir="down" amount={gate.dir === 'down' ? gate.amount : 0} visible={(atHeroEnd && heroHintAwake) || gate.dir === 'down'} />
