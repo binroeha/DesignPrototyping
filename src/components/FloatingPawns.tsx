@@ -126,7 +126,7 @@ const SPEAKERS: Speaker[] = [
     tier: "font",
     intro: (
       <>
-        머리말은 내 담당이다.
+        아이브로는 내 담당이다.
       </>
     ),
     say: (
