@@ -10,10 +10,10 @@ const asset = (name: string) => `${import.meta.env.BASE_URL}product/${name}`
 const SLIDES = [
   { src: 'render-night.webp', alt: '밤에 침대 위에서 불이 켜진 상자를 만지는 아이' },
   { src: 'render-hand.webp', alt: '파란색 프레임 꼭대기를 손으로 들어 올린 모습' },
-  { src: 'render-pink.webp', alt: '분홍색 프레임 렌더링' },
-  { src: 'render-yellow.webp', alt: '노란색 프레임 렌더링' },
   { src: 'render-touch.webp', alt: '불이 켜진 분홍색 상자에 손을 얹은 모습' },
+  { src: 'render-yellow.webp', alt: '노란색 프레임 렌더링' },
   { src: 'render-blue.webp', alt: '파란색 프레임 렌더링' },
+  { src: 'render-pink.webp', alt: '분홍색 프레임 렌더링' },
 ]
 
 export function ProductGallery() {
