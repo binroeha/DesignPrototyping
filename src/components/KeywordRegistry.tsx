@@ -43,8 +43,9 @@ export const KEYWORDS: {
       { src: 'led.webp', alt: '상자 천장에서 빛나는 LED' },
       { src: 'circuit.webp', alt: '아두이노 우노와 LED 스트립, 센서를 연결한 회로' },
       { src: 'hand.webp', alt: '손으로 기울인 상자에서 번지는 빛' },
+      { src: 'lamp-night-photo.webp', alt: '어두운 방에서 불이 켜진 실제 제품' },
     ],
-    visual: { src: 'lamp-night.webp', kind: 'cutout' },
+    visual: { src: 'lamp-lit.webp', kind: 'cutout' },
   },
   {
     no: '03',
