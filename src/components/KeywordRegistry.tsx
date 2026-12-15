@@ -59,7 +59,7 @@ export const KEYWORDS: {
       { src: 'game-day.webp', alt: '태양이 켜져 생명이 깨어난 상자 속 세계' },
       { src: 'game-tilt.webp', alt: '상자를 기울여 함께 기울어진 세계' },
     ],
-    visual: { src: 'box-real.webp', kind: 'cutout' },
+    visual: { src: 'box-cutout.webp', kind: 'cutout' },
   },
 ]
 
