@@ -103,10 +103,9 @@
   position: absolute;
   left: 50%;
   bottom: 7%;
-  width: 70%;
+  width: 64%;
   transform: translateX(-50%);
-  /* 사진의 차가운 회색과 강한 대비를 하늘 배경 쪽으로 살짝 누그러뜨린다 */
-  filter: saturate(0.82) contrast(0.9) brightness(1.05) drop-shadow(0 18px 24px rgba(51, 108, 165, 0.16));
+  filter: drop-shadow(0 18px 24px rgba(51, 108, 165, 0.16));
 }
 .pi-stamp {
   position: absolute;

@@ -38,9 +38,9 @@ export function ProductIntro() {
           </div>
           <div className="pi-hero-stage" aria-hidden="true">
             <span className="pi-halo" />
-            <img className="pi-hero-main" src={asset('lamp-side.webp')} alt="" />
+            <img className="pi-hero-main" src={asset('hero-prototype.webp')} alt="" />
             <span className="pi-floor" />
-            <span className="pi-stamp">REAL PRODUCT</span>
+            <span className="pi-stamp">REAL PROTOTYPE</span>
           </div>
         </div>
       </section>
