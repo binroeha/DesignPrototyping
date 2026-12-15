@@ -270,6 +270,7 @@
 /* 사진이 많으면 칸을 줄여 한 줄에 담는다 */
 .reg-thumbs.is-many { gap: 10px; }
 .reg-thumbs.is-many button { width: 68px; height: 68px; }
+.reg-thumbs img.is-contain { object-fit: contain; padding: 4px; background: #f4f6f8; }
 .reg-thumbs img { display: block; width: 100%; height: 100%; border-radius: 11px; object-fit: cover; }
 .reg-thumbs button.is-on { border-color: var(--color-bg-accent); }
 /* 학생명부처럼 고른 칸 위에 작은 삼각 표시 */

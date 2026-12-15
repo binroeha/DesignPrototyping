@@ -86,7 +86,9 @@ export function KeywordRegistry() {
   const [active, setActive] = useState(0)
   const [photo, setPhoto] = useState(0)
   const k = KEYWORDS[active]
-  const current = k.photos[Math.min(photo, k.photos.length - 1)]
+  // 오른쪽에 따로 서 있는 메인 이미지를 첫 번째 사진으로도 고를 수 있게 한다 (모바일에서는 오른쪽 이미지가 숨는다)
+  const photos: Photo[] = [{ src: k.visual.src, alt: `${k.word} 메인 이미지`, contain: true }, ...k.photos]
+  const current = photos[Math.min(photo, photos.length - 1)]
 
   const select = (i: number) => {
     setActive(i)
@@ -147,8 +149,8 @@ export function KeywordRegistry() {
           <img src={asset(k.visual.src)} alt="" />
         </div>
 
-        <ul className={`reg-thumbs${k.photos.length > 4 ? " is-many" : ""}`} aria-label="사진 더 보기">
-          {k.photos.map((p, i) => (
+        <ul className={`reg-thumbs${photos.length > 4 ? " is-many" : ""}`} aria-label="사진 더 보기">
+          {photos.map((p, i) => (
             <li key={p.src}>
               <button
                 type="button"
@@ -157,7 +159,7 @@ export function KeywordRegistry() {
                 aria-label={p.alt}
                 onClick={() => setPhoto(i)}
               >
-                <img src={asset(p.src)} alt="" loading="lazy" />
+                <img className={p.contain ? 'is-contain' : undefined} src={asset(p.src)} alt="" loading="lazy" />
               </button>
             </li>
           ))}
