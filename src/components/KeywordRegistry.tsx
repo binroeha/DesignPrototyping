@@ -31,7 +31,7 @@ export const KEYWORDS: {
       { src: 'hinge-cad-1.webp', alt: '경첩 부품 3D 모델: 회전축 핀과 흡착판' },
       { src: 'hinge-cad-2.webp', alt: '경첩 축 캡 3D 모델' },
     ],
-    visual: { src: 'lamp-front.webp', kind: 'cutout' },
+    visual: { src: 'swing-cutout.webp', kind: 'cutout' },
   },
   {
     no: '02',
