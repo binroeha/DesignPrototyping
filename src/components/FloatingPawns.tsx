@@ -173,6 +173,33 @@ const SPEAKERS: Speaker[] = [
       </>
     ),
   },
+  {
+    key: "leading",
+    color: 0xa9dcc9,
+    tier: "parts",
+    intro: (
+      <>
+        <em>줄간격</em>은 제가 재고 있어요.
+      </>
+    ),
+    say: (
+      <>
+        제목은 1.2로 촘촘하게, 본문은 1.5로 넉넉하게 띄웁니다.
+        <span className="fp-leading" aria-hidden="true">
+          <span className="fp-lead is-title">
+            줄간격
+            <br />
+            1.2
+          </span>
+          <span className="fp-lead is-body">
+            본문은 숨 쉴 틈을
+            <br />
+            두고 읽혀요. 1.5
+          </span>
+        </span>
+      </>
+    ),
+  },
 ]
 
 /** 종류별로 줄을 나눠 늘어선다 */
