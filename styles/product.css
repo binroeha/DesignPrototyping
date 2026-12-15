@@ -612,3 +612,64 @@
 
 .pi-software { overflow-x: clip; }
 @media (min-width: 961px) { .pi-head.is-near-tower { margin-bottom: -56px; } }
+
+/* 4. 렌더링 피드: 가운데 한 장을 크게, 양옆은 살짝 ------------------ */
+.pi-gallery { overflow-x: clip; }
+.pg { --pg-w: min(920px, calc(100vw - 300px)); position: relative; }
+.pg-track {
+  display: flex; align-items: center; gap: 28px;
+  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  padding: 30px calc((100% - var(--pg-w)) / 2) 12px;
+  cursor: grab; user-select: none; outline: none;
+}
+.pg-track::-webkit-scrollbar { display: none; }
+.pg-track.is-dragging { cursor: grabbing; scroll-snap-type: none; }
+.pg-slide {
+  flex: 0 0 var(--pg-w); margin: 0; scroll-snap-align: center;
+  transform: scale(0.86); opacity: 0.55;
+  transition: transform 0.45s cubic-bezier(.2,.7,.2,1), opacity 0.45s ease;
+}
+.pg-slide.is-active { transform: none; opacity: 1; }
+.pg-slide:not(.is-active) { cursor: pointer; }
+.pg-frame { display: block; background: #fff; padding: 14px; box-shadow: 0 10px 30px rgba(9, 45, 99, 0.12); }
+.pg-frame img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; pointer-events: none; }
+/* 가운데 장 위에 거는 파란 막대와 흰 고리 */
+.pg-bar {
+  position: relative; display: block; height: 22px; margin: 0 -14px;
+  background: linear-gradient(180deg, #8fb3e6 0%, #5f88cf 100%);
+  border-bottom: 2px solid #4a6fb8;
+  opacity: 0; transform: translateY(8px); transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.pg-slide.is-active .pg-bar { opacity: 1; transform: none; }
+.pg-rings { position: absolute; left: 7%; bottom: 6px; width: 64px; height: 34px; }
+.pg-rings.is-right { left: auto; right: 7%; }
+.pg-rings { background: radial-gradient(closest-side, transparent 58%, #fff 62%, #fff 88%, transparent 92%) 0 0 / 22px 34px repeat-x; }
+.pg-arrow {
+  position: absolute; top: 50%; z-index: 2; width: 54px; height: 64px; margin-top: -26px;
+  display: grid; place-items: center; border: 0; cursor: pointer;
+  background: rgba(64, 81, 109, 0.94); color: #fff;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.pg-arrow:hover { background: var(--color-bg-accent); }
+.pg-arrow:active { transform: scale(0.94); }
+.pg-arrow:focus-visible { outline: 3px solid var(--color-bg-brand); outline-offset: 2px; }
+.pg-arrow svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pg-arrow.is-prev { left: calc(50% - var(--pg-w) / 2 - 27px); }
+.pg-arrow.is-next { right: calc(50% - var(--pg-w) / 2 - 27px); }
+.pg-dots { display: flex; justify-content: center; gap: 10px; margin: var(--space-6) 0 0; padding: 0; list-style: none; }
+.pg-dots button {
+  width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(64, 81, 109, 0.25); transition: background 0.2s ease, width 0.2s ease;
+}
+.pg-dots button.is-active { width: 28px; border-radius: 5px; background: var(--color-bg-accent); }
+@media (max-width: 720px) {
+  .pg { --pg-w: calc(100vw - 72px); }
+  .pg-track { gap: 12px; }
+  .pg-frame { padding: 8px; }
+  .pg-bar { margin: 0 -8px; height: 16px; }
+  .pg-rings { width: 44px; height: 24px; background-size: 15px 24px; }
+  .pg-arrow { width: 38px; height: 46px; margin-top: -20px; }
+  .pg-arrow.is-prev { left: 8px; }
+  .pg-arrow.is-next { right: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .pg-slide, .pg-bar { transition: none; } }

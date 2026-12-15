@@ -1,10 +1,11 @@
 import { PRODUCT } from '../product'
 import '../../styles/product.css'
 import { KEYWORDS, KeywordRegistry } from './KeywordRegistry'
+import { ProductGallery } from './ProductGallery'
 
 /*
  * 제품 소개 화면 — 조립 장면(hero)과 상자 속 세계(world) 사이.
- * 컨셉 → 키워드 3개(이어진 요소·디테일) → 실제 제품 → 상자 속에 뜨는 해.
+ * 컨셉 → 키워드 3개(이어진 요소, 디테일) → 실제 제품 → 상자 속에 뜨는 해 → 렌더링 피드.
  */
 
 const asset = (name: string) => `${import.meta.env.BASE_URL}product/${name}`
@@ -77,6 +78,17 @@ export function ProductIntro() {
             </figure>
           </div>
         </div>
+      </section>
+
+      {/* 4. 렌더링 피드 */}
+      <section className="pi-section pi-gallery" aria-labelledby="pi-gallery-title">
+        <div className="pi-wrap">
+          <header className="pi-head">
+            <p className="t-eyebrow">- PRODUCT -</p>
+            <h3 id="pi-gallery-title" className="t-title">제품 렌더링</h3>
+          </header>
+        </div>
+        <ProductGallery />
       </section>
 
       <section className="pi-section pi-last" aria-label="다음 화면 안내">
