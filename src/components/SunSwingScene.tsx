@@ -8,6 +8,7 @@ import { ANIM_END, STOP_AT } from '../lib/sunScroll'
  *   프로파일이 회전하며 날아와 A자 프레임 조립 → 상자 조립 → 햇님 장착 → 점등 → 끝에서 멈춤
  *   상자는 조립되는 동안 점점 크게 흔들리다가, 점등부터 잦아들어 멈춘다.
  *   조립이 중간쯤 오면 상자 속 세계의 체슬링들이 걸어와 램프 둘레에 모인다.
+ *   섬뜩이 하나는 중간쯤 램프 앞 중앙에 와서 멈춰 섰다가, 햇님 장착이 끝날 무렵 돌아서 화면 밖으로 사라진다.
  * 블루 아카이브 전환 연출처럼 가장자리의 파스텔 도형이 회전·확대되며 흩어진다.
  */
 
@@ -419,6 +420,53 @@ export function SunSwingScene() {
       pawns.push({ object, from, to, start: 0.3 + random() * 0.12, seed: random() * Math.PI * 2 })
     }
 
+    // 섬뜩이: 광택 있는 낮은 채도의 적갈색 체슬링. 화면 왼쪽 밖에서 걸어와 50%쯤 램프 앞 중앙에 멈춰
+    // 정면을 바라보고, 햇님 장착이 끝날 무렵 돌아서서 왔던 쪽 화면 밖으로 사라진다.
+    // 송편 모양 눈매와 동공은 몸과 거의 같은 색이라 자세히 봐야 보인다.
+    const eerieMaterial = new THREE.MeshPhysicalMaterial({ color: 0x3a1b15, roughness: 0.32, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.35 })
+    const eerieEyeMaterial = new THREE.MeshStandardMaterial({ color: 0x6a3a2f, roughness: 0.45 })
+    const eeriePupilMaterial = new THREE.MeshStandardMaterial({ color: 0x100503, roughness: 0.3 })
+    const eerie = new THREE.Group()
+    const eerieBody = new THREE.Mesh(pawnBodyGeometry, eerieMaterial)
+    eerieBody.castShadow = true
+    eerie.add(eerieBody)
+    const eerieHead = new THREE.Mesh(pawnHeadGeometry, eerieMaterial)
+    eerieHead.position.y = 37
+    eerieHead.castShadow = true
+    eerie.add(eerieHead)
+    const eyeGeometry = new THREE.SphereGeometry(1, 14, 10)
+    // 화난 눈매: 안쪽 끝이 처지도록 기울인 가는 눈 + 그 위에 더 기운 눈썹, 작은 동공은 정면을 본다.
+    const eerieBrowMaterial = new THREE.MeshStandardMaterial({ color: 0x1c0a07, roughness: 0.4 })
+    ;[-1, 1].forEach((side) => {
+      const yaw = side * 0.34
+      const eye = new THREE.Mesh(eyeGeometry, eerieEyeMaterial)
+      eye.scale.set(2, 0.62, 0.5)
+      eye.position.set(Math.sin(yaw) * 8.1, 36.4, Math.cos(yaw) * 8.1)
+      eye.rotation.set(0, yaw, side * 0.38)
+      eerie.add(eye)
+      const pupil = new THREE.Mesh(eyeGeometry, eeriePupilMaterial)
+      pupil.scale.set(0.38, 0.38, 0.3)
+      pupil.position.set(Math.sin(yaw) * 8.5, 36.3, Math.cos(yaw) * 8.5)
+      eerie.add(pupil)
+      const brow = new THREE.Mesh(eyeGeometry, eerieBrowMaterial)
+      brow.scale.set(2.3, 0.32, 0.4)
+      brow.position.set(Math.sin(yaw * 0.92) * 8.05, 38.6, Math.cos(yaw * 0.92) * 8.05)
+      brow.rotation.set(-0.25, yaw, side * 0.55)
+      eerie.add(brow)
+    })
+    eerie.scale.setScalar(0.85)
+    eerie.visible = false
+    model.add(eerie)
+    const EERIE_AZIMUTH = THREE.MathUtils.lerp(1.0, 0.62, 0.5)
+    const eerieFacing = new THREE.Vector3(Math.sin(EERIE_AZIMUTH), 0, Math.cos(EERIE_AZIMUTH))
+    const eerieSide = new THREE.Vector3(Math.cos(EERIE_AZIMUTH), 0, -Math.sin(EERIE_AZIMUTH))
+    const eerieStop = eerieFacing.clone().multiplyScalar(250)
+    const eerieOff = eerieStop.clone().addScaledVector(eerieSide, -1150)
+    const yawOf = (x: number, z: number) => Math.atan2(x, z)
+    const turnYaw = (from: number, to: number, t: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t
+    const eerieInYaw = yawOf(eerieSide.x, eerieSide.z)
+    const eerieOutYaw = yawOf(-eerieSide.x, -eerieSide.z)
+
     // ---------- 스크롤 / 애니메이션 ----------
     const sectionProgress = () => {
       const bounds = section.getBoundingClientRect()
@@ -523,6 +571,22 @@ export function SunSwingScene() {
         object.rotation.y = Math.atan2(-object.position.x, -object.position.z)
         object.rotation.z = moving ? Math.sin(elapsed * 9 + seed) * 0.12 : 0
       })
+      // 섬뜩이: 0.34~0.5 걸어 들어와 멈춤 → 정면 응시 → 0.6 돌아섬 → 0.64~0.84 왔던 쪽으로 퇴장
+      {
+        const walkIn = smoothstep(range(p, 0.34, 0.16))
+        const walkOut = smoothstep(range(p, 0.64, 0.2))
+        eerie.visible = walkIn > 0 && walkOut < 1
+        if (walkOut > 0) eerie.position.lerpVectors(eerieStop, eerieOff, walkOut)
+        else eerie.position.lerpVectors(eerieOff, eerieStop, walkIn)
+        const moving = (walkIn > 0 && walkIn < 1) || (walkOut > 0 && walkOut < 1)
+        const stepPhase = elapsed * 7
+        eerie.position.y = moving && !reduced ? Math.abs(Math.sin(stepPhase)) * 6 : 0
+        eerie.rotation.z = moving && !reduced ? Math.sin(stepPhase) * 0.08 : 0
+        const look = smoothstep(range(p, 0.5, 0.03))
+        const turn = smoothstep(range(p, 0.6, 0.04))
+        const lookYaw = yawOf(camera.position.x - eerie.position.x, camera.position.z - eerie.position.z)
+        eerie.rotation.y = turn > 0 ? turnYaw(lookYaw, eerieOutYaw, turn) : turnYaw(eerieInYaw, lookYaw, look)
+      }
       // 그네: 상자 부품이 날아올 때부터 흔들리기 시작해 점등 직전까지 점점 거세지고,
       // 점등부터 잦아들어 정지에서 멈춘다. 크게 흔들릴수록 조금 더 빨리 흔들린다.
       const build = smoothstep(range(p, 0.16, 0.06)) * THREE.MathUtils.lerp(0.25, 1, smoothstep(range(p, 0.2, LIGHT_AT - 0.2)))
