@@ -9,11 +9,16 @@ const asset = (name: string) => `${import.meta.env.BASE_URL}product/${name}`
 
 const SLIDES = [
   { src: 'render-night.webp', alt: '밤에 침대 위에서 불이 켜진 상자를 만지는 아이' },
-  { src: 'render-hand.webp', alt: '파란색 프레임 꼭대기를 손으로 들어 올린 모습' },
-  { src: 'render-touch.webp', alt: '불이 켜진 분홍색 상자에 손을 얹은 모습' },
-  { src: 'render-yellow.webp', alt: '노란색 프레임 렌더링' },
-  { src: 'render-blue.webp', alt: '파란색 프레임 렌더링' },
-  { src: 'render-pink.webp', alt: '분홍색 프레임 렌더링' },
+  { src: 'render-desk.webp', alt: '책상 위 나무 프레임 상자를 손가락으로 미는 모습' },
+  { src: 'render-pastel-1.webp', alt: '구름과 별 장식의 파스텔 프레임 렌더링' },
+  { src: 'render-pastel-2.webp', alt: '구름과 별 장식의 파스텔 프레임, 다른 각도' },
+  { src: 'render-wood-1.webp', alt: '가죽 끈을 감은 원목 프레임 렌더링' },
+  { src: 'render-wood-2.webp', alt: '가죽 끈을 감은 원목 프레임, 다른 각도' },
+  { src: 'render-rope.webp', alt: '통나무와 밧줄로 엮은 프레임 렌더링' },
+  { src: 'render-blue-1.webp', alt: '빛나는 고리를 단 흰색, 파란색 미래형 프레임 렌더링' },
+  { src: 'render-blue-2.webp', alt: '빛나는 고리를 단 흰색, 파란색 미래형 프레임, 다른 각도' },
+  { src: 'render-pink-1.webp', alt: '박쥐 날개와 토끼 장식의 분홍색 프레임 렌더링' },
+  { src: 'render-pink-2.webp', alt: '박쥐 날개와 토끼 장식의 분홍색 프레임, 다른 각도' },
 ]
 
 export function ProductGallery() {
