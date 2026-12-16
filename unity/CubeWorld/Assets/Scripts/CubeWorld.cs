@@ -95,6 +95,7 @@ public class CubeWorld : MonoBehaviour
 
     Transform rootedRoot;   // 땅에 박힌 나무 (세계와 함께 돈다)
     Transform sun;
+    public Vector3 SunPosition => sun.position;
     Transform glow;
     Light sunLight;
     Material sunMat;
@@ -1420,7 +1421,7 @@ public class CubeWorld : MonoBehaviour
         var spires = new List<Transform>();
         foreach (Transform tier in babel)
         {
-            if (tier.name == "Spire") { spires.Add(tier); continue; }
+            if (tier.name == "Spire" || tier.name == "Eerie") { spires.Add(tier); continue; }
             if (tier.name != "Tier" || tier.childCount == 0) continue;
             var body = tier.GetChild(0);
             float r = body.localScale.x / 2f;

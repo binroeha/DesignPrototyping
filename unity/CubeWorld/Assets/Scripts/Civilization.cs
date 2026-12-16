@@ -588,15 +588,8 @@ public class Civilization : MonoBehaviour
         towerOpen = false;
         yield return new WaitForSeconds(0.8f);
 
-        // 모두 들어갔다 → 꼭대기 첨탑이 솟아 태양을 들이받는다.
-        var spire = new GameObject("Spire").transform;
-        spire.SetParent(babelRoot, false);
-        spire.localPosition = new Vector3(0f, towerTopLocal, 0f);
-        world.MeshPart("SpireCone", spire, MeshFactory.Cone(), Vector3.zero, new Vector3(0.6f, 0.9f, 0.6f), CubeWorld.Hex("#c99a5b"));
-        var spirePop = spire.gameObject.AddComponent<PopIn>();
-        spirePop.speckTime = 0.15f;
-        yield return new WaitForSeconds(spirePop.speckTime + spirePop.growTime * 0.6f);
-        world.DropSun();
+        // 모두 들어갔다 → 마지막으로 섬뜩이가 옥상 해치로 올라와 정면을 째려보다가, 뛰어올라 태양을 쳐서 떨어뜨린다.
+        yield return EerieStrike();
 
         // 태양이 땅에 부딪쳐 폭발하고 잠시 뒤, 세상을 붙잡던 틀이 전부 터져 나간다.
         float dropped = Time.time;
@@ -619,6 +612,127 @@ public class Civilization : MonoBehaviour
         entered.Clear();
         Current = Era.Escape;
         world.Report();
+    }
+
+    /// <summary>
+    /// 섬뜩이: 낮은 채도의 광택 있는 적갈색 체슬링. 바벨탑이 다 지어지면 반드시 옥상에 나타나
+    /// 카메라 쪽을 째려본 뒤, 웅크렸다 뛰어올라 태양을 쳐서 떨어뜨리고 옥상에 다시 내려선다.
+    /// </summary>
+    IEnumerator EerieStrike()
+    {
+        float roof = towerTopLocal;
+        const float size = 0.5f;               // 다른 체슬링의 절반: 옥상과 태양 사이에 겨우 선다
+        const float half = 0.3f * size;        // 받침 바닥에서 몸 중심까지
+
+        // 옥상 해치
+        var hatch = world.Part(PrimitiveType.Cylinder, babelRoot, new Vector3(0f, roof + 0.005f, 0f), new Vector3(0.3f, 0.006f, 0.3f), CubeWorld.Hex("#2a1f16"));
+        hatch.name = "EerieHatch";
+
+        var eerie = new GameObject("Eerie").transform;
+        eerie.SetParent(babelRoot, false);
+        eerie.localScale = Vector3.one * size;
+        var visual = new GameObject("Visual").transform;
+        visual.SetParent(eerie, false);
+        Color body = CubeWorld.Hex("#7a4b42");
+        Color rim = Color.Lerp(body, Color.black, 0.25f);
+        Material gloss = new Material(world.Mat(body)) { color = body };
+        gloss.SetFloat("_Smoothness", 0.82f);
+        gloss.SetFloat("_Glossiness", 0.82f);
+        gloss.SetFloat("_Metallic", 0.08f);
+        Material glossRim = new Material(gloss) { color = rim };
+        void Piece(PrimitiveType type, Vector3 at, Vector3 scale, Material m)
+        {
+            var go = world.Part(type, visual, at, scale, body);
+            go.GetComponent<MeshRenderer>().sharedMaterial = m;
+        }
+        Piece(PrimitiveType.Cylinder, new Vector3(0f, -0.28f, 0f), new Vector3(0.34f, 0.03f, 0.34f), glossRim);
+        Piece(PrimitiveType.Cylinder, new Vector3(0f, -0.23f, 0f), new Vector3(0.26f, 0.025f, 0.26f), gloss);
+        Piece(PrimitiveType.Cylinder, new Vector3(0f, -0.08f, 0f), new Vector3(0.17f, 0.13f, 0.17f), gloss);
+        Piece(PrimitiveType.Sphere, new Vector3(0f, 0.06f, 0f), new Vector3(0.25f, 0.06f, 0.25f), glossRim);
+        Piece(PrimitiveType.Sphere, new Vector3(0f, 0.19f, 0f), Vector3.one * 0.22f, gloss);
+        // 화난 눈매: 안쪽 끝이 처진 가는 눈, 그 위로 더 기운 눈썹, 작은 동공. 몸과 비슷한 색이라 가까이 봐야 보인다.
+        Color eyeColor = Color.Lerp(body, Color.white, 0.28f);
+        Color dark = CubeWorld.Hex("#1c0a07");
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float yaw = side * 20f;
+            var eyeRoot = new GameObject("Eye").transform;
+            eyeRoot.SetParent(visual, false);
+            eyeRoot.localPosition = new Vector3(0f, 0.19f, 0f);
+            eyeRoot.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            var eye = world.Part(PrimitiveType.Sphere, eyeRoot, new Vector3(0f, -0.005f, 0.103f), new Vector3(0.055f, 0.017f, 0.02f), eyeColor);
+            eye.transform.localRotation = Quaternion.Euler(0f, 0f, side * 22f);
+            world.Part(PrimitiveType.Sphere, eyeRoot, new Vector3(0f, -0.006f, 0.111f), new Vector3(0.012f, 0.012f, 0.008f), dark);
+            var brow = world.Part(PrimitiveType.Cube, eyeRoot, new Vector3(0f, 0.022f, 0.1f), new Vector3(0.06f, 0.008f, 0.012f), dark);
+            brow.transform.localRotation = Quaternion.Euler(-12f, 0f, side * 30f);
+        }
+
+        Vector3 Stand(float lift) => new Vector3(0f, roof + half + lift, 0f);
+        Quaternion FaceCamera()
+        {
+            Transform cam = world.mainCamera != null ? world.mainCamera.transform : null;
+            if (cam == null) return Quaternion.identity;
+            Vector3 local = babelRoot.InverseTransformPoint(cam.position) - Stand(0f);
+            local.y = 0f;
+            return local.sqrMagnitude < 1e-4f ? Quaternion.identity : Quaternion.LookRotation(local.normalized, Vector3.up);
+        }
+
+        // 1) 해치에서 슬금슬금 올라온다
+        eerie.localPosition = Stand(-half * 2.2f);
+        eerie.localRotation = FaceCamera();
+        float t0 = Time.time;
+        while (Time.time - t0 < 1.1f)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, (Time.time - t0) / 1.1f);
+            eerie.localPosition = Stand(Mathf.Lerp(-half * 2.2f, 0f, k));
+            eerie.localRotation = Quaternion.Slerp(eerie.localRotation, FaceCamera(), 0.2f);
+            yield return null;
+        }
+        hatch.SetActive(false);
+
+        // 2) 정면을 째려본다
+        t0 = Time.time;
+        while (Time.time - t0 < 1.2f)
+        {
+            eerie.localRotation = Quaternion.Slerp(eerie.localRotation, FaceCamera(), 0.25f);
+            yield return null;
+        }
+
+        // 3) 웅크린다
+        Vector3 full = Vector3.one * size;
+        t0 = Time.time;
+        while (Time.time - t0 < 0.35f)
+        {
+            float k = (Time.time - t0) / 0.35f;
+            eerie.localScale = new Vector3(full.x * (1f + 0.12f * k), full.y * (1f - 0.22f * k), full.z * (1f + 0.12f * k));
+            eerie.localPosition = Stand(-half * 0.22f * k);
+            yield return null;
+        }
+
+        // 4) 뛰어올라 태양을 친다
+        float sunLocalY = babelRoot.InverseTransformPoint(world.SunPosition).y;
+        float hitLift = Mathf.Max(0.12f, sunLocalY - 0.4f - (roof + half) - half + 0.06f);
+        t0 = Time.time;
+        while (Time.time - t0 < 0.16f)
+        {
+            float k = (Time.time - t0) / 0.16f;
+            eerie.localScale = Vector3.Lerp(new Vector3(full.x * 1.12f, full.y * 0.78f, full.z * 1.12f), new Vector3(full.x * 0.9f, full.y * 1.18f, full.z * 0.9f), k);
+            eerie.localPosition = Stand(Mathf.Lerp(-half * 0.22f, hitLift, 1f - (1f - k) * (1f - k)));
+            yield return null;
+        }
+        world.DropSun();
+
+        // 5) 옥상으로 떨어져 내려선다
+        t0 = Time.time;
+        while (Time.time - t0 < 0.35f)
+        {
+            float k = (Time.time - t0) / 0.35f;
+            eerie.localPosition = Stand(Mathf.Lerp(hitLift, 0f, k * k));
+            eerie.localScale = Vector3.Lerp(new Vector3(full.x * 0.9f, full.y * 1.18f, full.z * 0.9f), full, k);
+            yield return null;
+        }
+        eerie.localPosition = Stand(0f);
+        eerie.localScale = full;
     }
 
     public bool TowerOpen => towerOpen;
