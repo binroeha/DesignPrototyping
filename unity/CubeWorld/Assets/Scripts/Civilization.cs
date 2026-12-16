@@ -693,9 +693,9 @@ public class Civilization : MonoBehaviour
         }
         hatch.SetActive(false);
 
-        // 2) 정면을 째려본다
+        // 2) 정면을 째려본다: 다 올라온 뒤 웅크림까지 합쳐 딱 1.5초 뜸을 들인다
         t0 = Time.time;
-        while (Time.time - t0 < 1.2f)
+        while (Time.time - t0 < 1.15f)
         {
             eerie.localRotation = Quaternion.Slerp(eerie.localRotation, FaceCamera(), 0.25f);
             yield return null;
@@ -724,6 +724,8 @@ public class Civilization : MonoBehaviour
             yield return null;
         }
         world.DropSun();
+        // 치는 순간 원래 시점으로 물러나 태양이 떨어지는 모습을 보여 준다 (태양을 따라가지는 않는다)
+        world.ClearFocus();
 
         // 5) 옥상으로 떨어져 내려선다
         t0 = Time.time;
@@ -736,9 +738,6 @@ public class Civilization : MonoBehaviour
         }
         eerie.localPosition = Stand(0f);
         eerie.localScale = full;
-        // 태양이 떨어지는 모습이 보이도록 잠시 뒤 원래 시점으로 물러난다.
-        yield return new WaitForSeconds(0.4f);
-        world.ClearFocus();
     }
 
     public bool TowerOpen => towerOpen;
