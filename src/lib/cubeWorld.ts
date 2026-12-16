@@ -30,9 +30,9 @@ export type WorldState = {
   escaping: boolean
   /** 세상을 붙잡던 틀과 유리가 터져 나갔는지 */
   exploded?: boolean
-  /** 무너졌지만 아직 인간이 치우지 않은 잔해 수 */
+  /** 무너졌지만 아직 체슬링이 치우지 않은 잔해 수 */
   debris: number
-  /** 바벨탑에 들어간 인간 수 */
+  /** 바벨탑에 들어간 체슬링 수 */
   entered: number
   /** 세상 크기 배율 (단계마다 1.15배) */
   scale: number

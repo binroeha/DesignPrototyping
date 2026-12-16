@@ -7,7 +7,7 @@ import { ANIM_END, STOP_AT } from '../lib/sunScroll'
  * 스크롤 진행도(0→1)에 따라
  *   프로파일이 회전하며 날아와 A자 프레임 조립 → 상자 조립 → 햇님 장착 → 점등 → 끝에서 멈춤
  *   상자는 조립되는 동안 점점 크게 흔들리다가, 점등부터 잦아들어 멈춘다.
- *   조립이 중간쯤 오면 상자 속 세계의 체스말 인간들이 걸어와 램프 둘레에 모인다.
+ *   조립이 중간쯤 오면 상자 속 세계의 체슬링들이 걸어와 램프 둘레에 모인다.
  * 블루 아카이브 전환 연출처럼 가장자리의 파스텔 도형이 회전·확대되며 흩어진다.
  */
 
@@ -378,7 +378,7 @@ export function SunSwingScene() {
     sunLight.position.set(0, SUN_Y, 0)
     swing.add(sunLight)
 
-    // 체스말 인간들: 상자 속 세계의 인간과 같은 모양. 조립 중간부터 걸어와 램프 둘레에 모인다.
+    // 체슬링들: 상자 속 세계의 체슬링과 같은 모양. 조립 중간부터 걸어와 램프 둘레에 모인다.
     const pawnProfile = [
       [0, 0], [17, 0], [17, 4], [13, 6], [10, 9], [7, 14], [5.5, 24], [9.5, 27], [9.5, 30], [0, 30],
     ].map(([x, y]) => new THREE.Vector2(x, y))
@@ -511,7 +511,7 @@ export function SunSwingScene() {
       sunGlowMaterial.opacity = light * 0.6 * Math.min(1, sunScale)
       sunLight.intensity = light * 1.6
 
-      // 체스말 인간들: 통통 튀며 걸어와 램프를 바라보고, 불이 켜지면 제자리에서 폴짝 뛴다.
+      // 체슬링들: 통통 튀며 걸어와 램프를 바라보고, 불이 켜지면 제자리에서 폴짝 뛴다.
       pawns.forEach(({ object, from, to, start, seed }) => {
         const walk = smoothstep(range(p, start, 0.22))
         object.visible = walk > 0
@@ -659,7 +659,7 @@ export function SunSwingScene() {
         <canvas
           className="sun-canvas"
           ref={canvasRef}
-          aria-label="알루미늄 프로파일이 날아와 A자 프레임과 매달린 상자로 조립되고, 상자 안에 햇님이 매달려 켜지는 동안 상자가 거세게 흔들리다 잦아들어 멈추고, 체스말 인간들이 모여드는 3D 장면"
+          aria-label="알루미늄 프로파일이 날아와 A자 프레임과 매달린 상자로 조립되고, 상자 안에 햇님이 매달려 켜지는 동안 상자가 거세게 흔들리다 잦아들어 멈추고, 체슬링들이 모여드는 3D 장면"
         />
         <div className="sun-heading">
           <p className="t-eyebrow">- DESIGNPROTOTYPING -</p>

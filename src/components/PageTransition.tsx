@@ -13,7 +13,7 @@ type Phase = 'enter' | 'load' | 'end'
  * 블루 아카이브 페이지 전환(.prog_wrap) 타이밍.
  *  0ms      오버레이 생성 (opacity 0, scale 3)
  *  ~60ms    load: scale 3→1, opacity 0→1 · 200ms ease-in
- *  +200ms   별·햇님·나무·돌·인간 실루엣이 불규칙한 자리에서 차례로 튀어나와 커지며 화면을 채운다
+ *  +200ms   별·햇님·나무·돌·체슬링 실루엣이 불규칙한 자리에서 차례로 튀어나와 커지며 화면을 채운다
  *  +1000ms  로딩 화면 팝업 · 200ms cubic-bezier(.5,.25,.51,1.4)
  *  1500ms   덮인 상태 → 다음 화면으로 이동 (원본은 1756ms에 다음 섹션 마운트)
  *  2050ms   end: rotateX(-90deg) 플립 · 200ms ease-in
@@ -25,7 +25,7 @@ const END_AT = 2050
 const DONE_AT = 2300
 export const TRANSITION_CLASS = 'is-transitioning'
 
-// 전환 화면을 채우는 상자 속 세계의 요소들(별, 햇님, 나무, 돌, 인간).
+// 전환 화면을 채우는 상자 속 세계의 요소들(별, 햇님, 나무, 돌, 체슬링).
 // 배치·크기·색은 블루 아카이브 전환(.p_ef01~08)과 디자인 시스템의 파스텔 단색을 따른다:
 // 큰 실루엣 몇 개가 불규칙하게, 일부는 화면 밖으로 걸쳐 놓인다.
 type ItemKind = 'star' | 'sun' | 'tree' | 'rock' | 'pawn'

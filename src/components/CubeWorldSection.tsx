@@ -14,7 +14,7 @@ function glitchText() {
   return text
 }
 
-const CAMERA_LABELS = ['정면', '위에서', '인간 시점']
+const CAMERA_LABELS = ['정면', '위에서', '체슬링 시점']
 // 맨 앞은 태양이 켜지기 전의 황무지. 마지막 칸(???)은 폭발과 함께 ??????????로 바뀐다.
 const ERA_NAMES = ['생명이 없는 시대', '원시 시대', '고대 시대', '중세 시대', '현대 시대', '사이버펑크 시대', '???']
 const ESCAPE_NAME = '??????????'
@@ -246,7 +246,7 @@ export function CubeWorldSection({
   const sensorTilt = sensorLive ? Math.round(sensorValue ?? 0) : 0
   const sensorTiltPos = ((Math.max(-TILT_RANGE, Math.min(TILT_RANGE, sensorTilt)) + TILT_RANGE) / (TILT_RANGE * 2)) * 100
   const people = world?.people ?? 0
-  // 처음엔 황무지: 태양이 한 번 켜지기 전까지는 인간·나무를 직접 놓을 수 없다.
+  // 처음엔 황무지: 태양이 한 번 켜지기 전까지는 체슬링·나무를 직접 놓을 수 없다.
   const bloomed = world?.bloomed ?? false
   // 표시용 단계: 0 생명이 없는 시대(황무지), 1~6 = Unity 시대 0~5. 탈출(6)은 ??? 칸에 그대로 머문다.
   const eraStep = bloomed ? Math.min(era, 5) + 1 : 0
@@ -368,16 +368,16 @@ export function CubeWorldSection({
           <section className="card cube-world-card" aria-label="세계 조작">
             <div className="control-row">
               <div className="control-copy">
-                <span className="t-label control-name">인간</span>
+                <span className="t-label control-name">체슬링</span>
               </div>
               <div className="cube-world-stepper">
-                <button type="button" onClick={() => send('RemovePerson')} disabled={!ready || people === 0} aria-label="인간 한 명 줄이기">
+                <button type="button" onClick={() => send('RemovePerson')} disabled={!ready || people === 0} aria-label="체슬링 한 명 줄이기">
                   −
                 </button>
                 <span className="cube-world-number" aria-hidden="true">
                   {people}
                 </span>
-                <button type="button" onClick={() => send('AddPerson')} disabled={!ready || !bloomed || people >= 60} aria-label="인간 한 명 추가하기">
+                <button type="button" onClick={() => send('AddPerson')} disabled={!ready || !bloomed || people >= 60} aria-label="체슬링 한 명 추가하기">
                   +
                 </button>
               </div>
