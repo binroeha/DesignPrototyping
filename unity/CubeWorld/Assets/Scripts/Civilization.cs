@@ -677,6 +677,9 @@ public class Civilization : MonoBehaviour
             return local.sqrMagnitude < 1e-4f ? Quaternion.identity : Quaternion.LookRotation(local.normalized, Vector3.up);
         }
 
+        // 옥상으로 올라오는 순간부터 카메라가 섬뜩이와 태양 사이로 줌인한다.
+        world.FocusOn(eerie, 3.2f, 0.3f);
+
         // 1) 해치에서 슬금슬금 올라온다
         eerie.localPosition = Stand(-half * 2.2f);
         eerie.localRotation = FaceCamera();
@@ -733,6 +736,9 @@ public class Civilization : MonoBehaviour
         }
         eerie.localPosition = Stand(0f);
         eerie.localScale = full;
+        // 태양이 떨어지는 모습이 보이도록 잠시 뒤 원래 시점으로 물러난다.
+        yield return new WaitForSeconds(0.4f);
+        world.ClearFocus();
     }
 
     public bool TowerOpen => towerOpen;
@@ -743,6 +749,7 @@ public class Civilization : MonoBehaviour
     public void ResetEra()
     {
         StopAllCoroutines();
+        world.ClearFocus();
         advancing = false;
         doneTime = 0f;
         stuckTime = 0f;

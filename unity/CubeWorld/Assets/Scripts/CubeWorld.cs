@@ -400,8 +400,17 @@ public class CubeWorld : MonoBehaviour
         // 드래그·스크롤로 정한 궤도를 기본 시점 위에 얹는다.
         position = Orbit(lookAt, position, orbitUp);
 
+        // 연출 줌인: 지금 보는 방향은 그대로 두고, 대상 쪽으로 천천히 다가간다.
+        bool focusing = focusTarget != null && focusTarget;
+        if (focusing)
+        {
+            Vector3 dir = (position - lookAt).normalized;
+            lookAt = focusTarget.position + WorldUp * focusLift;
+            position = lookAt + dir * focusDistance;
+        }
+
         // 손으로 움직이는 동안에는 바로바로 따라오게 한다.
-        float speed = Time.unscaledTime - cameraInputTime < 0.4f ? 14f : 4f;
+        float speed = Time.unscaledTime - cameraInputTime < 0.4f ? 14f : focusing ? 2.4f : 4f;
         float k = 1f - Mathf.Exp(-Time.deltaTime * speed);
         Transform cam = mainCamera.transform;
         cam.position = Vector3.Lerp(cam.position, position, k);
@@ -411,6 +420,20 @@ public class CubeWorld : MonoBehaviour
 
         if (glow != null) glow.rotation = cam.rotation;
     }
+
+    Transform focusTarget;
+    float focusDistance = 3f;
+    float focusLift;
+
+    /// <summary>연출용 줌인: target을 화면 가운데에 두고 distance까지 다가간다.</summary>
+    public void FocusOn(Transform target, float distance, float lift)
+    {
+        focusTarget = target;
+        focusDistance = distance;
+        focusLift = lift;
+    }
+
+    public void ClearFocus() => focusTarget = null;
 
     /// <summary>기본 카메라 위치를 pivot 기준으로 좌우(yaw)·위아래(pitch)로 돌리고 거리(zoom)를 바꾼다.</summary>
     Vector3 Orbit(Vector3 pivot, Vector3 from, Vector3 up)
