@@ -85,7 +85,7 @@ export function ProductIntro() {
         <div className="pi-wrap">
           <header className="pi-head">
             <p className="t-eyebrow">- PRODUCT -</p>
-            <h3 id="pi-gallery-title" className="t-title">제품 렌더링</h3>
+            <h3 id="pi-gallery-title" className="t-title">제품 렌더링 예시</h3>
           </header>
         </div>
         <ProductGallery />
