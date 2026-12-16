@@ -1,4 +1,5 @@
 import { KEYWORD_ICONS } from './KeywordRegistry'
+import { HOUSE_DECOR, LANDMARK_DECOR, TownDecor } from './TownDecor'
 
 /*
  * 키워드에서 파생된 기능 — 블루 아카이브 커뮤니티 페이지의 걸린 배너처럼,
@@ -61,6 +62,7 @@ function Roof({ kind }: { kind: (typeof HOUSES)[number]['kind'] }) {
 export function FeatureHouses() {
   return (
     <div className="houses">
+      <TownDecor items={HOUSE_DECOR} />
       <ol className="houses-row">
         {HOUSES.map((h, i) => (
           <li key={h.kind} className={`house house-${h.kind}`}>
@@ -155,6 +157,7 @@ function BabelRoof() {
 export function LandmarkBuildings({ qr, url, pdf }: { qr: string; url: string; pdf: string }) {
   return (
     <div className="houses landmarks">
+      <TownDecor items={LANDMARK_DECOR} />
       <ol className="houses-row">
         <li className="house house-cyber">
           <CyberRoof />
